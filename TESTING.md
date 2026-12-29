@@ -18,7 +18,7 @@ Use made-up details and a password you do not use anywhere else.
 | 11 | Add a dish from a second restaurant, choose "Keep my cart" | Cart unchanged | |
 | 12 | Repeat and choose "Empty and add" | Cart holds only the new dish | |
 | 13 | Checkout with an empty or very short address | The form refuses it | |
-| 14 | Enter an address and press "Place demo order" | Order appears in My Orders, cart is empty | |
+| 14 | Enter an address and press "Place order" | Order appears in My Orders, cart is empty | |
 | 15 | Keep My Orders open for 6 minutes | Placed, Preparing, Out for delivery, Delivered | |
 | 16 | Log in as a second new user | No orders and an empty cart | |
 | 17 | Open on a narrow window or phone | No sideways scrolling | |
@@ -31,7 +31,7 @@ Use made-up details and a password you do not use anywhere else.
 | 24 | Wait more than 1 minute after ordering | "Cancel order" is gone | |
 | 25 | Press "Reorder" with other food in the cart | Asks "Replace my cart?", then shows the old dishes | |
 | 26 | Place an order with "Save this address" ticked, then checkout again | The address is already filled in | |
-| 27 | Change name and address on the profile page | "Saved." and the new name appears at the top | |
+| 27 | Change name and address on the profile page | A "Your profile is saved" message, and the new name appears at the top | |
 | 28 | Tap the FIRST50 banner, add food worth Rs 200 or more, open the cart | Rs 50 is taken off | |
 | 29 | Apply FIRST50 after you already have an order | "This code is only for your first order" | |
 | 30 | Apply SAVE10 below Rs 400, then add more food | Says how much more is needed, then takes 10% off (at most Rs 100) | |
@@ -47,3 +47,8 @@ Use made-up details and a password you do not use anywhere else.
 | 40 | Sort by rating or price and go through the pages | The order continues correctly from page to page |  |
 | 41 | Heart a restaurant on page 4, tap "Favourites" | It is listed |  |
 | 42 | Place 6 or more orders, open My Orders | 5 on the first page, the rest on the next |  |
+| 43 | Add, change and remove a dish | A short message appears each time and fades after 3 seconds | |
+| 44 | Place and cancel an order, heart a restaurant, save the profile, log out and in | A matching message each time | |
+| 45 | As a new user open Cart, My Orders and Favourites | Each explains it is empty and offers a next step | |
+| 46 | Search "zzz" | "No restaurants found" with a button to clear the search | |
+| 47 | Stop the database, then press "Add" | A red error message, not a blank page | |

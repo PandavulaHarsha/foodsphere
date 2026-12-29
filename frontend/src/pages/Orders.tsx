@@ -1,5 +1,7 @@
+import { EmptyState } from '../components/EmptyState'
+import { useToast } from '../toast-context'
 import { useState } from 'react'
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../api'
 import { useCart } from '../cart-context'
 import { Pagination } from '../components/Pagination'
@@ -16,7 +18,7 @@ export function Orders() {
   const data = result?.items
   const { cart, reload } = useCart()
   const navigate = useNavigate()
-  const justPlaced = useLocation().state?.placed
+  const toast = useToast()
   // The button that was pressed once and is waiting for a second press.
   const [confirming, setConfirming] = useState('')
   const [problem, setProblem] = useState('')
@@ -29,6 +31,7 @@ export function Orders() {
       await action()
     } catch (failure) {
       setProblem((failure as ApiError).message)
+      toast((failure as ApiError).message, 'error')
       refresh()
     }
     setConfirming('')
@@ -39,6 +42,7 @@ export function Orders() {
     if (confirming !== `cancel-${id}`) return setConfirming(`cancel-${id}`)
     run(async () => {
       await api(`/orders/${id}/cancel`, {})
+      toast('Your order has been cancelled')
       refresh()
     })
   }
@@ -49,6 +53,7 @@ export function Orders() {
     run(async () => {
       await api(`/orders/${id}/reorder`, {})
       await reload()
+      toast('Added your earlier order to the cart')
       navigate('/cart')
     })
   }
@@ -56,14 +61,24 @@ export function Orders() {
   return (
     <div className="narrow">
       <h1>My orders</h1>
-      {justPlaced && page === 1 && data?.[0]?.status !== 'Cancelled' && <p className="ok">Order placed. The status below updates on its own.</p>}
       {(problem || error) && (
         <p className="down" role="alert">
           {problem || error}
         </p>
       )}
       {!data && !error && <p>Loading...</p>}
-      {data?.length === 0 && <p>You have no orders yet.</p>}
+      {result?.total === 0 && (
+        <EmptyState icon="🧾" title="No orders yet" text="Your orders will appear here once you place one.">
+          <Link to="/" className="button">
+            Order something tasty
+          </Link>
+        </EmptyState>
+      )}
+      {!!result?.total && data?.length === 0 && (
+        <EmptyState icon="📄" title="Nothing on this page" text="Your orders are on the earlier pages.">
+          <button onClick={() => setParams({})}>Go to the first page</button>
+        </EmptyState>
+      )}
       {data?.map((order) => (
         <article key={order.id} className="order">
           <div className="row">
@@ -72,7 +87,7 @@ export function Orders() {
           </div>
           <p className="note">
             Order {order.id} · {new Date(order.created_at).toLocaleString('en-IN')} ·{' '}
-            {PAYMENTS[order.payment_method] ?? 'Demo payment'}
+            {PAYMENTS[order.payment_method] ?? 'Paid online'}
           </p>
           {order.status === 'Cancelled' ? (
             <p className="down">Cancelled</p>

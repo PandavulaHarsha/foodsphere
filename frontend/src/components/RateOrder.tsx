@@ -1,3 +1,4 @@
+import { useToast } from '../toast-context'
 import { useState, type FormEvent } from 'react'
 import { api, ApiError } from '../api'
 
@@ -5,6 +6,7 @@ export function RateOrder({ id, onDone }: { id: number; onDone: () => void }) {
   const [stars, setStars] = useState(0)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const toast = useToast()
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -12,6 +14,7 @@ export function RateOrder({ id, onDone }: { id: number; onDone: () => void }) {
     setBusy(true)
     try {
       await api(`/orders/${id}/review`, { stars, comment })
+      toast('Thanks for your rating!')
       onDone()
     } catch (problem) {
       setError((problem as ApiError).message)

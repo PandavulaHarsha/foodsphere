@@ -1,9 +1,11 @@
+import { useToast } from '../toast-context'
 import { useState, type FormEvent } from 'react'
 import { useCart } from '../cart-context'
 
 export function CouponBox() {
   const { cart, coupon, applyCoupon } = useCart()
   const [code, setCode] = useState(coupon)
+  const toast = useToast()
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -35,6 +37,7 @@ export function CouponBox() {
             onClick={() => {
               applyCoupon('')
               setCode('')
+              toast('Coupon removed')
             }}
           >
             Remove

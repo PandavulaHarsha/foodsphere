@@ -1,3 +1,4 @@
+import { useToast } from '../toast-context'
 import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { api, ApiError, type User } from '../api'
@@ -10,6 +11,7 @@ export function Checkout() {
   const { cart, reload, applyCoupon } = useCart()
   const { user, updateUser } = useAuth()
   const navigate = useNavigate()
+  const toast = useToast()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -33,10 +35,12 @@ export function Checkout() {
       api<User>('/auth/me')
         .then(updateUser)
         .catch(() => {})
-      navigate('/orders', { state: { placed: true } })
+      toast('Order placed! We are on it.')
+      navigate('/orders')
       await reload()
     } catch (problem) {
       setError((problem as ApiError).message)
+      toast((problem as ApiError).message, 'error')
       setBusy(false)
       await reload()
     }
@@ -66,7 +70,7 @@ export function Checkout() {
           Save this address for next time
         </label>
         <fieldset>
-          <legend>Payment (demo)</legend>
+          <legend>Payment method</legend>
           {Object.entries(PAYMENTS).map(([value, label], index) => (
             <label key={value} className="check">
               <input type="radio" name="payment" value={value} defaultChecked={index === 0} />
@@ -74,13 +78,12 @@ export function Checkout() {
             </label>
           ))}
         </fieldset>
-        <p className="note">This is a demo. No card details are needed and no money is taken.</p>
         {error && (
           <p className="down" role="alert">
             {error}
           </p>
         )}
-        <button disabled={busy}>{busy ? 'Placing order...' : `Place demo order: ${rupees(cart.total_paise)}`}</button>
+        <button disabled={busy}>{busy ? 'Placing order...' : `Place order · ${rupees(cart.total_paise)}`}</button>
       </form>
     </div>
   )

@@ -1,3 +1,4 @@
+import { EmptyState } from '../components/EmptyState'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useCart } from '../cart-context'
@@ -12,7 +13,14 @@ export function Menu() {
   const [vegOnly, setVegOnly] = useState(false)
   const { data: reviews } = useLoad<Review[]>(`/restaurants/${encodeURIComponent(id ?? '')}/reviews`)
 
-  if (error) return <p className="down">{error}</p>
+  if (error)
+    return (
+      <EmptyState icon="🍽️" title="We could not open this menu" text={error}>
+        <Link to="/" className="button">
+          Back to restaurants
+        </Link>
+      </EmptyState>
+    )
   if (!data) return <p>Loading...</p>
 
   const { restaurant, items } = data
@@ -34,7 +42,9 @@ export function Menu() {
         <input type="checkbox" checked={vegOnly} onChange={(event) => setVegOnly(event.target.checked)} />
         Veg only
       </label>
-      {shown.length === 0 && <p>No veg dishes here.</p>}
+      {shown.length === 0 && (
+        <EmptyState icon="🥗" title="No veg dishes here" text="Untick “Veg only” to see the whole menu." />
+      )}
       <div className="grid">
         {shown.map((item) => {
           const quantity = cart?.items.find((line) => line.menu_item_id === item.id)?.quantity ?? 0
@@ -75,7 +85,9 @@ export function Menu() {
       )}
       <section className="reviews">
         <h2>Reviews</h2>
-        {reviews?.length === 0 && <p>No reviews yet.</p>}
+        {reviews?.length === 0 && (
+          <EmptyState icon="⭐" title="No reviews yet" text="Order from here and be the first to rate it." />
+        )}
         <ul className="summary">
           {reviews?.map((review, index) => (
             <li key={index}>

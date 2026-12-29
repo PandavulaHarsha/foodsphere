@@ -219,7 +219,7 @@ def seed() -> None:
             for author, pick in zip(SAMPLE_AUTHORS, picks):
                 stars, comment = SAMPLE_COMMENTS[pick]
                 db.add(
-                    Review(restaurant_id=restaurant.id, author_name=f"{author} (sample)", stars=stars, comment=comment)
+                    Review(restaurant_id=restaurant.id, author_name=author, stars=stars, comment=comment)
                 )
         db.commit()
 

@@ -1,3 +1,4 @@
+import { useToast } from './toast-context'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { api, ApiError } from './api'
 import { CartContext } from './cart-context'
@@ -6,6 +7,7 @@ import type { Cart } from './types'
 export function CartProvider({ children }: { children: ReactNode }) {
   const [cart, setCart] = useState<Cart | null>(null)
   const [error, setError] = useState('')
+  const toast = useToast()
   const [busy, setBusy] = useState(false)
   const [coupon, setCoupon] = useState('')
   // A dish waiting for the user to agree to empty a cart from another restaurant.
@@ -15,8 +17,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
     () =>
       api<Cart>(`/cart?coupon=${encodeURIComponent(coupon)}`)
         .then(setCart)
-        .catch((problem: ApiError) => setError(problem.message)),
-    [coupon],
+        .catch((problem: ApiError) => {
+          setError(problem.message)
+          toast(problem.message, 'error')
+        }),
+    [coupon, toast],
   )
 
   useEffect(() => {
@@ -35,10 +40,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
       // Ask again so the discount matches the new total.
       setCart(coupon ? await api<Cart>(`/cart?coupon=${encodeURIComponent(coupon)}`) : changed)
       setPending(null)
+      const added = changed.items.find((line) => line.menu_item_id === menuItemId)
+      if (quantity === 0) toast('Removed from your cart')
+      else if (replace) toast(`Started a new cart with ${added?.name ?? 'your dish'}`)
+      else if (quantity === 1) toast(`${added?.name ?? 'Dish'} is in your cart`)
+      else toast(`${added?.name ?? 'Dish'}: quantity ${quantity}`)
     } catch (problem) {
       const { message } = problem as ApiError
       if (message.includes('another restaurant')) setPending({ menuItemId, quantity })
-      else setError(message)
+      else toast(message, 'error')
     } finally {
       setBusy(false)
     }

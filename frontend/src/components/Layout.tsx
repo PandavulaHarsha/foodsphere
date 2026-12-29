@@ -1,3 +1,4 @@
+import { useToast } from '../toast-context'
 import { Link, Navigate, NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../auth-context'
 import { useCart } from '../cart-context'
@@ -5,12 +6,12 @@ import { CartProvider } from '../CartProvider'
 
 function Header() {
   const { user, signOut } = useAuth()
-  const { cart, error } = useCart()
+  const { cart } = useCart()
+  const toast = useToast()
   const count = cart?.items.reduce((total, line) => total + line.quantity, 0) ?? 0
 
   return (
     <>
-      <p className="banner">Demo app: no real payment is taken and no food is delivered.</p>
       <header>
         <Link to="/" className="brand">
           FoodSphere
@@ -22,16 +23,17 @@ function Header() {
           <NavLink to="/cart">Cart ({count})</NavLink>
           <NavLink to="/orders">My orders</NavLink>
           <NavLink to="/profile">{user?.name}</NavLink>
-          <button className="link" onClick={signOut}>
+          <button
+            className="link"
+            onClick={() => {
+              signOut()
+              toast('You have been logged out')
+            }}
+          >
             Log out
           </button>
         </nav>
       </header>
-      {error && (
-        <p className="toast down" role="alert">
-          {error}
-        </p>
-      )}
     </>
   )
 }
@@ -48,7 +50,7 @@ export function Layout() {
       <main className="wide">
         <Outlet />
       </main>
-      <footer>FoodSphere · A demo app with made-up restaurants · Photos from Unsplash</footer>
+      <footer>FoodSphere · Good food, delivered · Photos from Unsplash</footer>
     </CartProvider>
   )
 }

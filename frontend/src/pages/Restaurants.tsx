@@ -1,3 +1,5 @@
+import { EmptyState } from '../components/EmptyState'
+import { useToast } from '../toast-context'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../api'
@@ -33,7 +35,7 @@ export function Restaurants() {
   }
 
   const [favourites, setFavourites] = useState<number[]>([])
-  const [problem, setProblem] = useState('')
+  const toast = useToast()
 
   const query = new URLSearchParams({ q: search.trim(), category, sort, page: String(page) })
   if (onlyFavourites) query.set('favourites', 'true')
@@ -42,17 +44,17 @@ export function Restaurants() {
   useEffect(() => {
     api<number[]>('/favourites')
       .then(setFavourites)
-      .catch((failure: ApiError) => setProblem(failure.message))
-  }, [])
+      .catch((failure: ApiError) => toast(failure.message, 'error'))
+  }, [toast])
 
   const toggleFavourite = (id: number) => {
-    setProblem('')
     api<number[]>(`/favourites/${id}`, undefined, favourites.includes(id) ? 'DELETE' : 'PUT')
       .then((ids) => {
         setFavourites(ids)
+        toast(ids.includes(id) ? 'Added to your favourites' : 'Removed from your favourites')
         if (onlyFavourites) refresh()
       })
-      .catch((failure: ApiError) => setProblem(failure.message))
+      .catch((failure: ApiError) => toast(failure.message, 'error'))
   }
 
   return (
@@ -108,10 +110,22 @@ export function Restaurants() {
         </div>
       </div>
 
-      {(error || problem) && <p className="down">{error || problem}</p>}
+      {error && <p className="down">{error}</p>}
       {!data && !error && <p>Loading...</p>}
-      {data?.total === 0 && (
-        <p>{onlyFavourites ? 'No favourites here yet. Tap a heart to add one.' : 'Nothing matches your search.'}</p>
+      {data?.total === 0 &&
+        (onlyFavourites ? (
+          <EmptyState icon="♥" title="No favourites here yet" text="Tap the heart on a restaurant to save it.">
+            <button onClick={() => setParams({})}>See all restaurants</button>
+          </EmptyState>
+        ) : (
+          <EmptyState icon="🔍" title="No restaurants found" text="Try a different dish, name or category.">
+            <button onClick={() => setParams({})}>Clear search and filters</button>
+          </EmptyState>
+        ))}
+      {!!data?.total && data.items.length === 0 && (
+        <EmptyState icon="📄" title="Nothing on this page" text="There are fewer pages than that.">
+          <button onClick={() => change('page', '')}>Go to the first page</button>
+        </EmptyState>
       )}
 
       <div className="grid">

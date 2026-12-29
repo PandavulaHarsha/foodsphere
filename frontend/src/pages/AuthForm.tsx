@@ -1,3 +1,4 @@
+import { useToast } from '../toast-context'
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { api, ApiError, type Session } from '../api'
@@ -8,6 +9,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const isSignup = mode === 'signup'
+  const toast = useToast()
 
   // Also covers the moment just after a successful log in.
   if (user) return <Navigate to="/" replace />
@@ -18,7 +20,9 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
     setError('')
     setBusy(true)
     try {
-      signIn(await api<Session>(`/auth/${mode}`, fields))
+      const session = await api<Session>(`/auth/${mode}`, fields)
+      signIn(session)
+      toast(isSignup ? `Welcome to FoodSphere, ${session.user.name}!` : `Welcome back, ${session.user.name}!`)
     } catch (problem) {
       setError((problem as ApiError).message)
       setBusy(false)
@@ -34,7 +38,6 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
       </section>
       <section className="auth-form">
       <h2>{isSignup ? 'Create your account' : 'Log in'}</h2>
-      <p className="note">Demo app. Please do not use a password you use elsewhere.</p>
       <form onSubmit={submit}>
         {isSignup && (
           <label>

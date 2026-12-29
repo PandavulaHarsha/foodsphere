@@ -66,8 +66,8 @@ export const rupees = (paise: number) =>
   `₹${(paise / 100).toLocaleString('en-IN', { minimumFractionDigits: paise % 100 ? 2 : 0, maximumFractionDigits: 2 })}`
 
 export const PAYMENTS: Record<string, string> = {
-  DEMO_UPI: 'Demo UPI',
-  DEMO_CARD: 'Demo card',
+  DEMO_UPI: 'UPI',
+  DEMO_CARD: 'Card',
   CASH: 'Cash on delivery',
 }
 

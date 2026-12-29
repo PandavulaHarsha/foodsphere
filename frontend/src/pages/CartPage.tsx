@@ -1,3 +1,4 @@
+import { EmptyState } from '../components/EmptyState'
 import { Link } from 'react-router-dom'
 import { useCart } from '../cart-context'
 import { Bill } from '../components/Bill'
@@ -8,13 +9,16 @@ import { rupees } from '../types'
 export function CartPage() {
   const { cart, busy, setQuantity } = useCart()
 
-  if (!cart) return <p>Loading...</p>
+  const { error } = useCart()
+
+  if (!cart) return <p>{error || 'Loading...'}</p>
   if (cart.items.length === 0)
     return (
-      <>
-        <h1>Your cart is empty</h1>
-        <Link to="/">Browse restaurants</Link>
-      </>
+      <EmptyState icon="🛒" title="Your cart is empty" text="Good food is waiting. Add a dish to get started.">
+        <Link to="/" className="button">
+          Browse restaurants
+        </Link>
+      </EmptyState>
     )
 
   return (
