@@ -1,11 +1,15 @@
 """Restaurants and their menus."""
-from fastapi import APIRouter, Depends, HTTPException
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import func, or_, select
+from sqlalchemy import Numeric, func, or_, select
 from sqlalchemy.orm import Session
 
 from .database import get_db
-from .models import MenuItem, Restaurant, Review
+from .models import Favourite, MenuItem, Restaurant, Review, User
+from .paging import paginate
+from .security import optional_user
 
 router = APIRouter(prefix="/api/restaurants")
 
@@ -47,11 +51,29 @@ def average_ratings(db: Session) -> dict[int, float]:
     return {restaurant_id: round(float(average), 1) for restaurant_id, average in db.execute(query)}
 
 
-@router.get("", response_model=list[RestaurantOut])
-def list_restaurants(q: str = "", db: Session = Depends(get_db)):
-    """All restaurants, or those whose name, description or a dish matches the search."""
+class RestaurantPage(BaseModel):
+    items: list[RestaurantOut]
+    total: int
+    page: int
+    pages: int
+    # Every category, so the buttons do not change from page to page.
+    categories: list[str]
+
+
+@router.get("", response_model=RestaurantPage)
+def list_restaurants(
+    q: str = "",
+    category: str = "",
+    sort: Literal["recommended", "rating", "time", "price"] = "recommended",
+    favourites: bool = False,
+    page: int = Query(1, ge=1, le=1000),
+    page_size: int = Query(9, ge=1, le=50),
+    user: User | None = Depends(optional_user),
+    db: Session = Depends(get_db),
+):
+    """One page of restaurants. Searching, filtering and sorting apply to all pages."""
     q = q.strip()
-    query = select(Restaurant).order_by(Restaurant.id)
+    query = select(Restaurant)
     dishes: dict[int, list[str]] = {}
     if q:
         matches = db.scalars(
@@ -66,18 +88,37 @@ def list_restaurants(q: str = "", db: Session = Depends(get_db)):
                 Restaurant.id.in_(dishes),
             )
         )
-    cheapest = dict(
+    if category:
+        query = query.where(Restaurant.category == category)
+    if favourites:
+        if user is None:
+            raise HTTPException(401, "Please log in again")
+        query = query.where(Restaurant.id.in_(select(Favourite.restaurant_id).where(Favourite.user_id == user.id)))
+
+    average = select(func.avg(Review.stars)).where(Review.restaurant_id == Restaurant.id).scalar_subquery()
+    cheapest = select(func.min(MenuItem.price_paise)).where(MenuItem.restaurant_id == Restaurant.id).scalar_subquery()
+    order = {
+        "recommended": [],
+        # The same rounding as the number shown, so equal ratings stay in a steady order.
+        "rating": [func.round(func.coalesce(average, Restaurant.rating).cast(Numeric), 1).desc()],
+        "time": [Restaurant.delivery_minutes],
+        "price": [cheapest],
+    }[sort]
+    rows, total, pages = paginate(db, query.order_by(*order, Restaurant.id), page, page_size)
+
+    ratings = average_ratings(db)
+    prices = dict(
         db.execute(select(MenuItem.restaurant_id, func.min(MenuItem.price_paise)).group_by(MenuItem.restaurant_id)).all()
     )
-    ratings = average_ratings(db)
-    found = []
-    for restaurant in db.scalars(query):
+    items = []
+    for restaurant in rows:
         result = RestaurantOut.model_validate(restaurant)
         result.matching_dishes = dishes.get(restaurant.id, [])
-        result.starting_price_paise = cheapest.get(restaurant.id, 0)
+        result.starting_price_paise = prices.get(restaurant.id, 0)
         result.rating = ratings.get(restaurant.id, result.rating)
-        found.append(result)
-    return found
+        items.append(result)
+    categories = db.scalars(select(Restaurant.category).group_by(Restaurant.category).order_by(func.min(Restaurant.id)))
+    return RestaurantPage(items=items, total=total, page=page, pages=pages, categories=list(categories))
 
 
 @router.get("/{restaurant_id}/menu", response_model=MenuOut)

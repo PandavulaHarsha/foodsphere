@@ -48,6 +48,7 @@ export function Layout() {
       <main className="wide">
         <Outlet />
       </main>
+      <footer>FoodSphere · A demo app with made-up restaurants · Photos from Unsplash</footer>
     </CartProvider>
   )
 }

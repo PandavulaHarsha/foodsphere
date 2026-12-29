@@ -2,7 +2,7 @@
 from datetime import datetime, timedelta, timezone
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from .cart import CartOut, build_cart, cart_rows, lock_user
 from .database import get_db
 from .models import CartItem, MenuItem, Order, OrderItem, Restaurant, Review, User
+from .paging import paginate
 from .security import current_user
 
 router = APIRouter(prefix="/api/orders")
@@ -128,11 +129,24 @@ def place_order(data: Checkout, user: User = Depends(current_user), db: Session 
     return order_out(db, order, database_time(db))
 
 
-@router.get("", response_model=list[OrderOut])
-def my_orders(user: User = Depends(current_user), db: Session = Depends(get_db)):
+class OrderPage(BaseModel):
+    items: list[OrderOut]
+    total: int
+    page: int
+    pages: int
+
+
+@router.get("", response_model=OrderPage)
+def my_orders(
+    page: int = Query(1, ge=1, le=1000),
+    page_size: int = Query(5, ge=1, le=50),
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
     now = database_time(db)
-    orders = db.scalars(select(Order).where(Order.user_id == user.id).order_by(Order.id.desc()))
-    return [order_out(db, order, now) for order in orders]
+    query = select(Order).where(Order.user_id == user.id).order_by(Order.id.desc())
+    orders, total, pages = paginate(db, query, page, page_size)
+    return OrderPage(items=[order_out(db, order, now) for order in orders], total=total, page=page, pages=pages)
 
 
 def own_order(db: Session, user: User, order_id: int) -> Order:

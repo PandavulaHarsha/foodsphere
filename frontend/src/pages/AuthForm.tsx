@@ -26,8 +26,13 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
   }
 
   return (
-    <main>
-      <h1>FoodSphere</h1>
+    <main className="auth">
+      <section className="auth-art">
+        <p className="brand">FoodSphere</p>
+        <h1>Good food, a few taps away.</h1>
+        <p>30 kitchens, from dosa to dessert.</p>
+      </section>
+      <section className="auth-form">
       <h2>{isSignup ? 'Create your account' : 'Log in'}</h2>
       <p className="note">Demo app. Please do not use a password you use elsewhere.</p>
       <form onSubmit={submit}>
@@ -70,6 +75,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
           </>
         )}
       </p>
+      </section>
     </main>
   )
 }

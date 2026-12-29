@@ -63,7 +63,7 @@ export type Order = {
 }
 
 export const rupees = (paise: number) =>
-  `₹${(paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
+  `₹${(paise / 100).toLocaleString('en-IN', { minimumFractionDigits: paise % 100 ? 2 : 0, maximumFractionDigits: 2 })}`
 
 export const PAYMENTS: Record<string, string> = {
   DEMO_UPI: 'Demo UPI',
@@ -74,3 +74,7 @@ export const PAYMENTS: Record<string, string> = {
 export type Review = { author_name: string; stars: number; comment: string }
 
 export type Coupon = { code: string; title: string }
+
+export type Page<T> = { items: T[]; total: number; page: number; pages: number }
+
+export type RestaurantPage = Page<Restaurant> & { categories: string[] }

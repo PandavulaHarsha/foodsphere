@@ -140,13 +140,54 @@ RESTAURANTS = [
 ]
 
 
+# More restaurants, so the list has several pages. Each reuses dishes of the first restaurant in its category.
+# name, category, description, rating, delivery minutes, cover photo, price change in rupees
+MORE = [
+    ("Banana Leaf Kitchen", "South Indian", "Home style tiffins all day", 4.4, 30, "idli-sambar", 10),
+    ("Filter Kaapi Corner", "South Indian", "Quick dosas and strong coffee", 4.2, 20, "filter-coffee", -10),
+    ("Ghee and Crisp", "South Indian", "Dosas roasted in ghee", 4.5, 35, "ghee-roast-dosa", 20),
+    ("Idli Junction", "South Indian", "Steamed breakfast favourites", 4.0, 18, "soft-idli-platter", -15),
+    ("Biryani Darbar", "Biryani", "Slow cooked dum biryani", 4.3, 45, "chicken-biryani", 15),
+    ("The Kebab Courtyard", "Biryani", "Grills, kebabs and biryani", 4.6, 40, "chicken-tikka", 30),
+    ("Nawabi Pot", "Biryani", "Rich curries and fragrant rice", 4.1, 38, "veg-biryani", -20),
+    ("Tandoor Trail", "Biryani", "Tandoori starters and breads", 4.4, 32, "paneer-tikka", 10),
+    ("Slice Harbour", "Pizza", "Wood fired style pizzas", 4.4, 30, "bbq-chicken-pizza", 25),
+    ("Cheese Theory", "Pizza", "Loaded pizzas and pasta", 4.0, 28, "garden-veggie-pizza", -20),
+    ("Little Napoli Oven", "Pizza", "Thin crust and fresh basil", 4.6, 42, "penne-rosa", 40),
+    ("Crusty Corner", "Pizza", "Pocket friendly pizzas", 3.9, 24, "olive-capsicum-pizza", -30),
+    ("Red Lantern Bowl", "Chinese", "Noodle and rice bowls", 4.3, 28, "chilli-garlic-noodles", 10),
+    ("Noodle Harbour", "Chinese", "Street style noodles", 4.0, 22, "egg-noodle-bowl", -20),
+    ("Ginger and Scallion", "Chinese", "Indo-Chinese starters", 4.5, 36, "chilli-paneer", 30),
+    ("Wok and Roll", "Chinese", "Rolls, rice and quick bites", 4.1, 26, "veg-spring-rolls", -10),
+    ("Patty Project", "Burgers", "Stacked burgers and fries", 4.4, 30, "smash-burger", 30),
+    ("Fry Day", "Burgers", "Fries, burgers and shakes", 3.9, 20, "salted-fries", -30),
+    ("Stack House", "Burgers", "Loaded burgers", 4.2, 34, "loaded-burger", 15),
+    ("Toast and Shake", "Burgers", "Sandwiches and thick shakes", 4.3, 25, "grilled-corn-sandwich", -10),
+    ("Mithai Mahal", "Desserts", "Indian sweets by the box", 4.6, 30, "mithai-box", 20),
+    ("Scoop Story", "Desserts", "Ice cream and waffles", 4.5, 18, "ice-cream-cone", -10),
+    ("The Brownie Room", "Desserts", "Brownies and cheesecakes", 4.8, 26, "chocolate-brownie", 30),
+    ("Waffle Nest", "Desserts", "Waffles and donuts", 4.2, 22, "syrup-waffle", -15),
+]
+
+
+def all_restaurants():
+    yield from RESTAURANTS
+    menus = {category: dishes for _, category, *_, dishes in RESTAURANTS}
+    for number, (name, category, description, rating, minutes, cover, change) in enumerate(MORE):
+        dishes = menus[category]
+        # Leave out two dishes, different ones each time, so menus are not identical.
+        kept = [d for i, d in enumerate(dishes) if i not in (number % 8, (number + 3) % 8)]
+        priced = [(photo, dish, max(30, price + change), veg) for photo, dish, price, veg in kept]
+        yield name, category, description, rating, minutes, cover, priced
+
+
 def image_url(photo: str) -> str:
     return f"/images/{photo}.jpg"
 
 
 def seed() -> None:
     with SessionLocal() as db:
-        for name, category, description, rating, minutes, cover, dishes in RESTAURANTS:
+        for name, category, description, rating, minutes, cover, dishes in all_restaurants():
             restaurant = db.scalar(select(Restaurant).where(Restaurant.name == name))
             if restaurant is None:
                 restaurant = Restaurant(name=name)

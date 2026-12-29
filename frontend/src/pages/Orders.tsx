@@ -1,15 +1,19 @@
 import { useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../api'
 import { useCart } from '../cart-context'
+import { Pagination } from '../components/Pagination'
 import { RateOrder } from '../components/RateOrder'
-import { PAYMENTS, rupees, type Order } from '../types'
+import { PAYMENTS, rupees, type Order, type Page } from '../types'
 import { useLoad } from '../useLoad'
 
 const STEPS = ['Placed', 'Preparing', 'Out for delivery', 'Delivered']
 
 export function Orders() {
-  const { data, error, refresh } = useLoad<Order[]>('/orders', 10000)
+  const [params, setParams] = useSearchParams()
+  const page = Math.max(1, Math.trunc(Number(params.get('page'))) || 1)
+  const { data: result, error, refresh } = useLoad<Page<Order>>(`/orders?page=${page}`, 10000)
+  const data = result?.items
   const { cart, reload } = useCart()
   const navigate = useNavigate()
   const justPlaced = useLocation().state?.placed
@@ -52,7 +56,7 @@ export function Orders() {
   return (
     <div className="narrow">
       <h1>My orders</h1>
-      {justPlaced && data?.[0]?.status !== 'Cancelled' && <p className="ok">Order placed. The status below updates on its own.</p>}
+      {justPlaced && page === 1 && data?.[0]?.status !== 'Cancelled' && <p className="ok">Order placed. The status below updates on its own.</p>}
       {(problem || error) && (
         <p className="down" role="alert">
           {problem || error}
@@ -108,6 +112,7 @@ export function Orders() {
           </div>
         </article>
       ))}
+      {result && <Pagination page={page} pages={result.pages} onChange={(next) => setParams({ page: String(next) })} />}
     </div>
   )
 }

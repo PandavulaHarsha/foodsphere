@@ -10,7 +10,7 @@ Use made-up details and a password you do not use anywhere else.
 | 3 | Sign up with a 5-character password | The form refuses it | |
 | 4 | Log out, log in with a wrong password | "Wrong email or password" | |
 | 5 | Log in, then refresh the page | Still logged in | |
-| 6 | Search "dosa", then "zzz" | Tiffin Tales only, then "Nothing matches" | |
+| 6 | Search "dosa", then "zzz" | South Indian restaurants with the dishes they serve, then "Nothing matches your search" | |
 | 7 | Open a restaurant, tick "Veg only" | Only veg dishes remain | |
 | 8 | Add two dishes, press + and - | Cart count and quantity follow | |
 | 9 | Press - on a dish with quantity 1 | The dish leaves the cart | |
@@ -23,7 +23,7 @@ Use made-up details and a password you do not use anywhere else.
 | 16 | Log in as a second new user | No orders and an empty cart | |
 | 17 | Open on a narrow window or phone | No sideways scrolling | |
 | 18 | Stop the database (`docker stop foodsphere-db`), use the app, start it again | An error message, no blank page, then it works again | |
-| 19 | Tap a category such as "Pizza", then "All" | Only that category, then every restaurant | |
+| 19 | Tap the "Pizza" picture, then tap it again | Only pizza restaurants, then every restaurant | |
 | 20 | Sort by rating, delivery time and price | The order of restaurants matches the choice | |
 | 21 | Check the bill with items under Rs 500, then Rs 500 or more | Delivery Rs 40, then Free; tax is 5% of the item total | |
 | 22 | Order with each payment choice | My Orders shows the chosen one | |
@@ -40,3 +40,10 @@ Use made-up details and a password you do not use anywhere else.
 | 33 | Open a menu | Dishes have descriptions, some say "Bestseller", reviews are below | |
 | 34 | After an order shows "Delivered" (6 minutes), rate it with a comment | "You rated this", and your review is on the restaurant page | |
 | 35 | Look at an order you already rated | No second rating form | |
+| 36 | Scroll to the bottom of the restaurant list and use the page buttons | 30 restaurants over 4 pages: 9, 9, 9 and 3, with none repeated |  |
+| 37 | On page 1 check "Previous"; on page 4 check "Next" | Each is greyed out |  |
+| 38 | Go to page 3, open a restaurant, press the browser Back button | Page 3 again |  |
+| 39 | On page 3, choose a category or search | Results start from page 1 |  |
+| 40 | Sort by rating or price and go through the pages | The order continues correctly from page to page |  |
+| 41 | Heart a restaurant on page 4, tap "Favourites" | It is listed |  |
+| 42 | Place 6 or more orders, open My Orders | 5 on the first page, the rest on the next |  |

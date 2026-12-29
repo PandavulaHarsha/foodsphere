@@ -1,23 +1,43 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../api'
+import { CATEGORY_PHOTOS } from '../categories'
 import { OfferBanner } from '../components/OfferBanner'
-import { rupees, type Restaurant } from '../types'
+import { Pagination } from '../components/Pagination'
+import { rupees, type RestaurantPage } from '../types'
 import { useLoad } from '../useLoad'
 
-const SORTS: Record<string, { label: string; compare: (a: Restaurant, b: Restaurant) => number }> = {
-  recommended: { label: 'Recommended', compare: (a, b) => a.id - b.id },
-  rating: { label: 'Rating', compare: (a, b) => b.rating - a.rating },
-  time: { label: 'Delivery time', compare: (a, b) => a.delivery_minutes - b.delivery_minutes },
-  price: { label: 'Price: low to high', compare: (a, b) => a.starting_price_paise - b.starting_price_paise },
-}
+const SORTS = { recommended: 'Recommended', rating: 'Rating', time: 'Delivery time', price: 'Price: low to high' }
 
 export function Restaurants() {
-  const [category, setCategory] = useState('')
-  const [sort, setSort] = useState('recommended')
+  // Kept in the address bar, so "Back" returns to the same page and filters.
+  const [params, setParams] = useSearchParams()
+  const search = params.get('q') ?? ''
+  const category = params.get('category') ?? ''
+  const sort = params.get('sort') ?? 'recommended'
+  const onlyFavourites = params.get('favourites') === 'true'
+  const page = Math.max(1, Math.trunc(Number(params.get('page'))) || 1)
+
+  // Changing a filter goes back to the first page.
+  const change = (name: string, value: string) => {
+    setParams(
+      (old) => {
+        const next = new URLSearchParams(old)
+        if (value) next.set(name, value)
+        else next.delete(name)
+        if (name !== 'page') next.delete('page')
+        return next
+      },
+      { replace: name === 'q' },
+    )
+  }
+
   const [favourites, setFavourites] = useState<number[]>([])
-  const [onlyFavourites, setOnlyFavourites] = useState(false)
   const [problem, setProblem] = useState('')
+
+  const query = new URLSearchParams({ q: search.trim(), category, sort, page: String(page) })
+  if (onlyFavourites) query.set('favourites', 'true')
+  const { data, error, refresh } = useLoad<RestaurantPage>(`/restaurants?${query}`)
 
   useEffect(() => {
     api<number[]>('/favourites')
@@ -28,69 +48,88 @@ export function Restaurants() {
   const toggleFavourite = (id: number) => {
     setProblem('')
     api<number[]>(`/favourites/${id}`, undefined, favourites.includes(id) ? 'DELETE' : 'PUT')
-      .then(setFavourites)
+      .then((ids) => {
+        setFavourites(ids)
+        if (onlyFavourites) refresh()
+      })
       .catch((failure: ApiError) => setProblem(failure.message))
   }
-  const [search, setSearch] = useState('')
-  const { data, error } = useLoad<Restaurant[]>(`/restaurants?q=${encodeURIComponent(search.trim())}`)
-
-  const categories = [...new Set(data?.map((restaurant) => restaurant.category))]
-  // A search can remove the chosen category from the results; then show all of them.
-  const chosen = categories.includes(category) ? category : ''
-  const shown = data
-    ?.filter((restaurant) => !chosen || restaurant.category === chosen)
-    .filter((restaurant) => !onlyFavourites || favourites.includes(restaurant.id))
-    .sort(SORTS[sort].compare)
 
   return (
     <>
+      <section className="hero">
+        <h1>Hungry? We’ve got you.</h1>
+        <p>Order from your favourite kitchens in a few taps.</p>
+        <input
+          type="search"
+          aria-label="Search restaurants or dishes"
+          placeholder="Search for biryani, dosa, pizza..."
+          value={search}
+          maxLength={50}
+          onChange={(event) => change('q', event.target.value)}
+        />
+      </section>
+
       <OfferBanner />
-      <h1>Restaurants</h1>
-      <input
-        type="search"
-        className="search"
-        aria-label="Search restaurants or dishes"
-        placeholder="Search restaurants or dishes"
-        value={search}
-        maxLength={50}
-        onChange={(event) => setSearch(event.target.value)}
-      />
+
+      <h2 className="section-title">What’s on your mind?</h2>
+      <div className="categories" role="group" aria-label="Category">
+        {Object.entries(CATEGORY_PHOTOS).map(([name, photo]) => (
+          <button key={name} aria-pressed={category === name} onClick={() => change('category', category === name ? '' : name)}>
+            <img src={photo} alt="" />
+            <span>{name}</span>
+          </button>
+        ))}
+      </div>
+
       <div className="filters">
-        <div className="chips" role="group" aria-label="Category">
-          {['', ...categories].map((name) => (
-            <button key={name} className="chip" aria-pressed={chosen === name} onClick={() => setCategory(name)}>
-              {name || 'All'}
-            </button>
-          ))}
-          <button className="chip" aria-pressed={onlyFavourites} onClick={() => setOnlyFavourites(!onlyFavourites)}>
+        <h2 className="section-title">
+          {category ? `${category} restaurants` : 'All restaurants'}
+          {data && <small> ({data.total})</small>}
+        </h2>
+        <div className="tools">
+          <button
+            className="chip"
+            aria-pressed={onlyFavourites}
+            onClick={() => change('favourites', onlyFavourites ? '' : 'true')}
+          >
             ♥ Favourites
           </button>
+          <label className="sort">
+            Sort by
+            <select value={sort} onChange={(event) => change('sort', event.target.value)}>
+              {Object.entries(SORTS).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
-        <label className="sort">
-          Sort by
-          <select value={sort} onChange={(event) => setSort(event.target.value)}>
-            {Object.entries(SORTS).map(([key, option]) => (
-              <option key={key} value={key}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
       </div>
+
       {(error || problem) && <p className="down">{error || problem}</p>}
-      {onlyFavourites && shown?.length === 0 && <p>No favourites here yet. Tap a heart to add one.</p>}
       {!data && !error && <p>Loading...</p>}
-      {data?.length === 0 && <p>Nothing matches “{search.trim()}”.</p>}
+      {data?.total === 0 && (
+        <p>{onlyFavourites ? 'No favourites here yet. Tap a heart to add one.' : 'Nothing matches your search.'}</p>
+      )}
+
       <div className="grid">
-        {shown?.map((restaurant) => (
+        {data?.items.map((restaurant) => (
           <div key={restaurant.id} className="card-wrap">
             <Link to={`/restaurants/${restaurant.id}`} className="card">
-              <img src={restaurant.image_url} alt="" />
-              <div>
-                <h2>{restaurant.name}</h2>
+              <div className="photo">
+                <img src={restaurant.image_url} alt="" loading="lazy" />
+                <span className="time">{restaurant.delivery_minutes} min</span>
+              </div>
+              <div className="body">
+                <div className="row">
+                  <h3>{restaurant.name}</h3>
+                  <span className="score">★ {restaurant.rating.toFixed(1)}</span>
+                </div>
                 <p className="note">{restaurant.description}</p>
-                <p>
-                  <span className="rating">★ {restaurant.rating.toFixed(1)}</span> · {restaurant.delivery_minutes} min · from {rupees(restaurant.starting_price_paise)}
+                <p className="note">
+                  {restaurant.category} · from {rupees(restaurant.starting_price_paise)}
                 </p>
                 {restaurant.matching_dishes.length > 0 && (
                   <p className="note">Serves: {restaurant.matching_dishes.join(', ')}</p>
@@ -108,6 +147,7 @@ export function Restaurants() {
           </div>
         ))}
       </div>
+      {data && <Pagination page={page} pages={data.pages} onChange={(next) => change('page', String(next))} />}
     </>
   )
 }

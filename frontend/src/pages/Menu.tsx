@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { useCart } from '../cart-context'
 import { QuantityButtons } from '../components/QuantityButtons'
 import { rupees, type Menu as MenuData, type Review } from '../types'
@@ -20,10 +20,16 @@ export function Menu() {
 
   return (
     <>
-      <h1>{restaurant.name}</h1>
-      <p className="note">
-        {restaurant.description} · ★ {restaurant.rating.toFixed(1)} · {restaurant.delivery_minutes} min
-      </p>
+      <section className="cover" style={{ backgroundImage: `url(${restaurant.image_url})` }}>
+        <div>
+          <h1>{restaurant.name}</h1>
+          <p>{restaurant.description}</p>
+          <p>
+            <span className="score">★ {restaurant.rating.toFixed(1)}</span> {restaurant.delivery_minutes} min ·{' '}
+            {restaurant.category}
+          </p>
+        </div>
+      </section>
       <label className="check">
         <input type="checkbox" checked={vegOnly} onChange={(event) => setVegOnly(event.target.checked)} />
         Veg only
@@ -33,11 +39,13 @@ export function Menu() {
         {shown.map((item) => {
           const quantity = cart?.items.find((line) => line.menu_item_id === item.id)?.quantity ?? 0
           return (
-            <article key={item.id} className="card">
-              <img src={item.image_url} alt={item.name} />
-              <div>
+            <article key={item.id} className="card dish">
+              <div className="photo">
+                <img src={item.image_url} alt={item.name} loading="lazy" />
+              </div>
+              <div className="body">
                 {item.is_bestseller && <span className="badge">Bestseller</span>}
-                <h2>{item.name}</h2>
+                <h3>{item.name}</h3>
                 <p className="note">{item.description}</p>
                 <p className={item.is_veg ? 'diet veg' : 'diet nonveg'}>{item.is_veg ? 'Veg' : 'Non-veg'}</p>
                 <div className="row">
@@ -57,6 +65,14 @@ export function Menu() {
           )
         })}
       </div>
+      {cart && cart.items.length > 0 && (
+        <Link to="/cart" className="cartbar">
+          <span>
+            {cart.items.reduce((total, line) => total + line.quantity, 0)} in cart · {rupees(cart.item_total_paise)}
+          </span>
+          <strong>View cart →</strong>
+        </Link>
+      )}
       <section className="reviews">
         <h2>Reviews</h2>
         {reviews?.length === 0 && <p>No reviews yet.</p>}

@@ -16,14 +16,14 @@ def put(client, auth, item_id, quantity, **params):
 
 
 def test_search_matches_restaurant_and_dish_names(client, menu):
-    assert [r["name"] for r in client.get("/api/restaurants").json()] == ["Spice House", "Pizza Corner"]
-    found = client.get("/api/restaurants", params={"q": "biryani"}).json()
+    assert [r["name"] for r in client.get("/api/restaurants").json()["items"]] == ["Spice House", "Pizza Corner"]
+    found = client.get("/api/restaurants", params={"q": "biryani"}).json()["items"]
     assert [(r["name"], r["matching_dishes"]) for r in found] == [("Spice House", ["Chicken Biryani"])]
-    assert client.get("/api/restaurants", params={"q": "%"}).json() == []
+    assert client.get("/api/restaurants", params={"q": "%"}).json()["items"] == []
 
 
 def test_menu_and_unknown_restaurant(client, menu):
-    first = client.get("/api/restaurants").json()[0]["id"]
+    first = client.get("/api/restaurants").json()["items"][0]["id"]
     assert len(client.get(f"/api/restaurants/{first}/menu").json()["items"]) == 2
     assert client.get("/api/restaurants/999/menu").status_code == 404
 
@@ -88,7 +88,7 @@ def test_old_orders_keep_their_prices(client, auth, menu):
         db.execute(update(MenuItem).values(price_paise=99900, name="Renamed"))
         db.commit()
 
-    order = client.get("/api/orders", headers=auth).json()[0]
+    order = client.get("/api/orders", headers=auth).json()["items"][0]
 
     assert order["items"] == [{"name": "Margherita", "price_paise": 19900, "quantity": 1}]
 
@@ -100,7 +100,7 @@ def test_users_see_only_their_own_orders(client, auth, menu):
         "/api/auth/signup", json={"name": "Meena", "email": "meena@example.com", "password": "test-password-2"}
     ).json()["token"]
 
-    assert client.get("/api/orders", headers={"Authorization": f"Bearer {other}"}).json() == []
+    assert client.get("/api/orders", headers={"Authorization": f"Bearer {other}"}).json()["items"] == []
 
 
 def test_checkout_needs_a_real_address(client, auth, menu):
@@ -223,7 +223,7 @@ def test_review_only_delivered_orders_and_only_once(client, auth, menu):
     assert response.json()["review_stars"] == 2
     assert client.post(f"/api/orders/{order_id}/review", json={"stars": 5}, headers=auth).status_code == 409
 
-    pizza = client.get("/api/restaurants", params={"q": "Pizza Corner"}).json()[0]
+    pizza = client.get("/api/restaurants", params={"q": "Pizza Corner"}).json()["items"][0]
     assert pizza["rating"] == 2.0
     assert client.get(f"/api/restaurants/{pizza['id']}/reviews").json() == [
         {"author_name": "Ravi", "stars": 2, "comment": "Cold"}
@@ -237,7 +237,7 @@ def test_review_rejects_bad_stars(client, auth, menu, stars):
 
 
 def test_favourites(client, auth, menu):
-    first = client.get("/api/restaurants").json()[0]["id"]
+    first = client.get("/api/restaurants").json()["items"][0]["id"]
 
     client.put(f"/api/favourites/{first}", headers=auth)
     assert client.put(f"/api/favourites/{first}", headers=auth).json() == [first]

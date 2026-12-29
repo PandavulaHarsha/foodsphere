@@ -46,3 +46,11 @@ def current_user(
     if user is None:
         raise error
     return user
+
+
+def optional_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
+    db: Session = Depends(get_db),
+) -> User | None:
+    """For pages anyone may see, which show a little more to a logged-in user."""
+    return None if credentials is None else current_user(credentials, db)
