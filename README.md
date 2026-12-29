@@ -14,6 +14,7 @@ Backend (keep this window open):
 
     cd backend
     .venv\Scripts\alembic upgrade head
+    .venv\Scripts\python -m app.seed
     .venv\Scripts\uvicorn app.main:app --reload --port 8002
 
 Frontend (in a second window):
@@ -39,3 +40,5 @@ Copy `.env.example` to `.env` and replace every `change-me`. Then:
     .venv\Scripts\pip install -r requirements.txt
     cd ..\frontend
     npm install
+
+Manual test cases are in `TESTING.md`.

@@ -18,8 +18,9 @@ admin.dispose()
 # Must be set before the application creates its database connection.
 config.DATABASE_URL = test_url.render_as_string(hide_password=False)
 
-from app.database import Base, engine  # noqa: E402
+from app.database import Base, SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
+from app.models import MenuItem, Restaurant  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -32,3 +33,37 @@ def empty_tables():
 @pytest.fixture
 def client():
     return TestClient(app)
+
+
+@pytest.fixture
+def menu():
+    """Two restaurants with their dishes, returned as dish ids."""
+    with SessionLocal() as db:
+        ids = {}
+        for restaurant_name, dishes in {
+            "Spice House": [("Paneer Tikka", 22000, True), ("Chicken Biryani", 28050, False)],
+            "Pizza Corner": [("Margherita", 19900, True)],
+        }.items():
+            restaurant = Restaurant(
+                name=restaurant_name, description="Test", image_url="/x.jpg", rating=4.2, delivery_minutes=30
+            )
+            db.add(restaurant)
+            db.flush()
+            for name, price, veg in dishes:
+                item = MenuItem(
+                    restaurant_id=restaurant.id, name=name, price_paise=price, image_url="/x.jpg", is_veg=veg
+                )
+                db.add(item)
+                db.flush()
+                ids[name] = item.id
+        db.commit()
+    return ids
+
+
+@pytest.fixture
+def auth(client):
+    """Headers for a logged-in test user."""
+    response = client.post(
+        "/api/auth/signup", json={"name": "Ravi", "email": "ravi@example.com", "password": "test-password-1"}
+    )
+    return {"Authorization": f"Bearer {response.json()['token']}"}

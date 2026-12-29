@@ -4,10 +4,16 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from .auth import router as auth_router
+from .cart import router as cart_router
+from .catalog import router as catalog_router
 from .database import engine
+from .orders import router as orders_router
 
 app = FastAPI(title="FoodSphere API")
 app.include_router(auth_router)
+app.include_router(catalog_router)
+app.include_router(cart_router)
+app.include_router(orders_router)
 
 
 @app.get("/api/health")

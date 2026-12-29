@@ -1,0 +1,68 @@
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { api, ApiError } from './api'
+import { CartContext } from './cart-context'
+import type { Cart } from './types'
+
+export function CartProvider({ children }: { children: ReactNode }) {
+  const [cart, setCart] = useState<Cart | null>(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  // A dish waiting for the user to agree to empty a cart from another restaurant.
+  const [pending, setPending] = useState<{ menuItemId: number; quantity: number } | null>(null)
+
+  const reload = useCallback(
+    () =>
+      api<Cart>('/cart')
+        .then(setCart)
+        .catch((problem: ApiError) => setError(problem.message)),
+    [],
+  )
+
+  useEffect(() => {
+    reload()
+  }, [reload])
+
+  const change = async (menuItemId: number, quantity: number, replace = false) => {
+    const path = `/cart/items/${menuItemId}`
+    setError('')
+    setBusy(true)
+    try {
+      setCart(
+        quantity === 0
+          ? await api<Cart>(path, undefined, 'DELETE')
+          : await api<Cart>(`${path}${replace ? '?replace=true' : ''}`, { quantity }, 'PUT'),
+      )
+      setPending(null)
+    } catch (problem) {
+      const { message } = problem as ApiError
+      if (message.includes('another restaurant')) setPending({ menuItemId, quantity })
+      else setError(message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const setQuantity = (menuItemId: number, quantity: number) => change(menuItemId, quantity)
+
+  return (
+    <CartContext.Provider value={{ cart, error, busy, setQuantity, reload }}>
+      {children}
+      {pending && (
+        <div className="overlay">
+          <div className="dialog" role="alertdialog" aria-label="Start a new cart?">
+            <h2>Start a new cart?</h2>
+            <p>Your cart has food from {cart?.restaurant_name ?? 'another restaurant'}. Empty it and add this dish?</p>
+            <div className="row">
+              <button className="link" onClick={() => setPending(null)}>
+                Keep my cart
+              </button>
+              <button disabled={busy} onClick={() => change(pending.menuItemId, pending.quantity, true)}>
+                Empty and add
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </CartContext.Provider>
+  )
+}
