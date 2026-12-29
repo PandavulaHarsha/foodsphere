@@ -1,0 +1,75 @@
+import { useState, type FormEvent } from 'react'
+import { Link, Navigate } from 'react-router-dom'
+import { api, ApiError, type Session } from '../api'
+import { useAuth } from '../auth-context'
+
+export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
+  const { user, signIn } = useAuth()
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const isSignup = mode === 'signup'
+
+  // Also covers the moment just after a successful log in.
+  if (user) return <Navigate to="/" replace />
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const fields = Object.fromEntries(new FormData(event.currentTarget))
+    setError('')
+    setBusy(true)
+    try {
+      signIn(await api<Session>(`/auth/${mode}`, fields))
+    } catch (problem) {
+      setError((problem as ApiError).message)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <main>
+      <h1>FoodSphere</h1>
+      <h2>{isSignup ? 'Create your account' : 'Log in'}</h2>
+      <p className="note">Demo app. Please do not use a password you use elsewhere.</p>
+      <form onSubmit={submit}>
+        {isSignup && (
+          <label>
+            Name
+            <input name="name" required maxLength={100} autoComplete="name" />
+          </label>
+        )}
+        <label>
+          Email
+          <input name="email" type="email" required autoComplete="email" />
+        </label>
+        <label>
+          Password
+          <input
+            name="password"
+            type="password"
+            required
+            minLength={isSignup ? 8 : undefined}
+            maxLength={128}
+            autoComplete={isSignup ? 'new-password' : 'current-password'}
+          />
+        </label>
+        {error && (
+          <p className="down" role="alert">
+            {error}
+          </p>
+        )}
+        <button disabled={busy}>{busy ? 'Please wait...' : isSignup ? 'Sign up' : 'Log in'}</button>
+      </form>
+      <p>
+        {isSignup ? (
+          <>
+            Already have an account? <Link to="/login">Log in</Link>
+          </>
+        ) : (
+          <>
+            New here? <Link to="/signup">Create an account</Link>
+          </>
+        )}
+      </p>
+    </main>
+  )
+}

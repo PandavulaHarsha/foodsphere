@@ -21,7 +21,7 @@ Frontend (in a second window):
     cd frontend
     npm run dev
 
-Open http://localhost:5173
+Open http://localhost:5173 (connection status: http://localhost:5173/status)
 
 ## Tests
 

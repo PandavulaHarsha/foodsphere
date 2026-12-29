@@ -1,29 +1,30 @@
-import { useEffect, useState } from 'react'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { AuthProvider } from './AuthProvider'
+import { AuthForm } from './pages/AuthForm'
+import { Home } from './pages/Home'
+import { Status } from './pages/Status'
 import './App.css'
 
-type Health = { backend: string; database: string }
-
-const unreachable: Health = { backend: 'down', database: 'unknown' }
-
 function App() {
-  const [health, setHealth] = useState<Health | null>(null)
-
-  useEffect(() => {
-    fetch('/api/health')
-      .then((response) => (response.ok ? response.json() : unreachable))
-      .then(setHealth)
-      .catch(() => setHealth(unreachable))
-  }, [])
-
-  const label = (value?: string) =>
-    value === undefined ? 'Checking...' : value === 'ok' ? 'OK' : value === 'down' ? 'Down' : 'Unknown'
-
   return (
-    <main>
-      <h1>FoodSphere</h1>
-      <p className={health?.backend}>Backend: {label(health?.backend)}</p>
-      <p className={health?.database}>Database: {label(health?.database)}</p>
-    </main>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/status" element={<Status />} />
+        <Route
+          path="*"
+          element={
+            <AuthProvider>
+              <Routes>
+                <Route path="/" element={<Home />} />
+                <Route path="/login" element={<AuthForm key="login" mode="login" />} />
+                <Route path="/signup" element={<AuthForm key="signup" mode="signup" />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </AuthProvider>
+          }
+        />
+      </Routes>
+    </BrowserRouter>
   )
 }
 
