@@ -42,3 +42,5 @@ Copy `.env.example` to `.env` and replace every `change-me`. Then:
     npm install
 
 Manual test cases are in `TESTING.md`.
+
+Deploying to a server is described in `DEPLOY.md`.

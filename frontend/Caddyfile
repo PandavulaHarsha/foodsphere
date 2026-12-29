@@ -1,0 +1,15 @@
+# SITE_ADDRESS is the domain name. Caddy gets and renews the HTTPS certificate for it.
+{$SITE_ADDRESS} {
+	encode gzip
+
+	handle /api/* {
+		reverse_proxy api:8002
+	}
+
+	# Every other address is a page of the React app.
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

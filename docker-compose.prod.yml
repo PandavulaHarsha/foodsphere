@@ -1,0 +1,60 @@
+# The server setup. Commands are in DEPLOY.md.
+name: foodsphere-prod
+
+x-common: &common
+  restart: unless-stopped
+  logging:
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  db:
+    <<: *common
+    image: postgres:16-alpine
+    # No "ports": the database can only be reached by the backend.
+    environment:
+      POSTGRES_USER: foodsphere
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: foodsphere
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U foodsphere -d foodsphere"]
+      interval: 5s
+      retries: 20
+
+  api:
+    <<: *common
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://foodsphere:${POSTGRES_PASSWORD}@db:5432/foodsphere
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,json,sys; sys.exit(json.load(urllib.request.urlopen('http://127.0.0.1:8002/api/health', timeout=4))['database'] != 'ok')"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  web:
+    <<: *common
+    build: ./frontend
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  db-data:
+  caddy-data:
+  caddy-config:
