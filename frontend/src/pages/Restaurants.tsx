@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { api, ApiError } from '../api'
+import { OfferBanner } from '../components/OfferBanner'
 import { rupees, type Restaurant } from '../types'
 import { useLoad } from '../useLoad'
 
@@ -13,6 +15,22 @@ const SORTS: Record<string, { label: string; compare: (a: Restaurant, b: Restaur
 export function Restaurants() {
   const [category, setCategory] = useState('')
   const [sort, setSort] = useState('recommended')
+  const [favourites, setFavourites] = useState<number[]>([])
+  const [onlyFavourites, setOnlyFavourites] = useState(false)
+  const [problem, setProblem] = useState('')
+
+  useEffect(() => {
+    api<number[]>('/favourites')
+      .then(setFavourites)
+      .catch((failure: ApiError) => setProblem(failure.message))
+  }, [])
+
+  const toggleFavourite = (id: number) => {
+    setProblem('')
+    api<number[]>(`/favourites/${id}`, undefined, favourites.includes(id) ? 'DELETE' : 'PUT')
+      .then(setFavourites)
+      .catch((failure: ApiError) => setProblem(failure.message))
+  }
   const [search, setSearch] = useState('')
   const { data, error } = useLoad<Restaurant[]>(`/restaurants?q=${encodeURIComponent(search.trim())}`)
 
@@ -21,10 +39,12 @@ export function Restaurants() {
   const chosen = categories.includes(category) ? category : ''
   const shown = data
     ?.filter((restaurant) => !chosen || restaurant.category === chosen)
+    .filter((restaurant) => !onlyFavourites || favourites.includes(restaurant.id))
     .sort(SORTS[sort].compare)
 
   return (
     <>
+      <OfferBanner />
       <h1>Restaurants</h1>
       <input
         type="search"
@@ -42,6 +62,9 @@ export function Restaurants() {
               {name || 'All'}
             </button>
           ))}
+          <button className="chip" aria-pressed={onlyFavourites} onClick={() => setOnlyFavourites(!onlyFavourites)}>
+            ♥ Favourites
+          </button>
         </div>
         <label className="sort">
           Sort by
@@ -54,24 +77,35 @@ export function Restaurants() {
           </select>
         </label>
       </div>
-      {error && <p className="down">{error}</p>}
+      {(error || problem) && <p className="down">{error || problem}</p>}
+      {onlyFavourites && shown?.length === 0 && <p>No favourites here yet. Tap a heart to add one.</p>}
       {!data && !error && <p>Loading...</p>}
       {data?.length === 0 && <p>Nothing matches “{search.trim()}”.</p>}
       <div className="grid">
         {shown?.map((restaurant) => (
-          <Link key={restaurant.id} to={`/restaurants/${restaurant.id}`} className="card">
-            <img src={restaurant.image_url} alt="" />
-            <div>
-              <h2>{restaurant.name}</h2>
-              <p className="note">{restaurant.description}</p>
-              <p>
-                <span className="rating">★ {restaurant.rating.toFixed(1)}</span> · {restaurant.delivery_minutes} min · from {rupees(restaurant.starting_price_paise)}
-              </p>
-              {restaurant.matching_dishes.length > 0 && (
-                <p className="note">Serves: {restaurant.matching_dishes.join(', ')}</p>
-              )}
-            </div>
-          </Link>
+          <div key={restaurant.id} className="card-wrap">
+            <Link to={`/restaurants/${restaurant.id}`} className="card">
+              <img src={restaurant.image_url} alt="" />
+              <div>
+                <h2>{restaurant.name}</h2>
+                <p className="note">{restaurant.description}</p>
+                <p>
+                  <span className="rating">★ {restaurant.rating.toFixed(1)}</span> · {restaurant.delivery_minutes} min · from {rupees(restaurant.starting_price_paise)}
+                </p>
+                {restaurant.matching_dishes.length > 0 && (
+                  <p className="note">Serves: {restaurant.matching_dishes.join(', ')}</p>
+                )}
+              </div>
+            </Link>
+            <button
+              className="heart"
+              aria-label={`Favourite ${restaurant.name}`}
+              aria-pressed={favourites.includes(restaurant.id)}
+              onClick={() => toggleFavourite(restaurant.id)}
+            >
+              ♥
+            </button>
+          </div>
         ))}
       </div>
     </>

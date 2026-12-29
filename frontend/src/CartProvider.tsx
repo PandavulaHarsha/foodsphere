@@ -7,15 +7,16 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [cart, setCart] = useState<Cart | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [coupon, setCoupon] = useState('')
   // A dish waiting for the user to agree to empty a cart from another restaurant.
   const [pending, setPending] = useState<{ menuItemId: number; quantity: number } | null>(null)
 
   const reload = useCallback(
     () =>
-      api<Cart>('/cart')
+      api<Cart>(`/cart?coupon=${encodeURIComponent(coupon)}`)
         .then(setCart)
         .catch((problem: ApiError) => setError(problem.message)),
-    [],
+    [coupon],
   )
 
   useEffect(() => {
@@ -27,11 +28,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setError('')
     setBusy(true)
     try {
-      setCart(
+      const changed =
         quantity === 0
           ? await api<Cart>(path, undefined, 'DELETE')
-          : await api<Cart>(`${path}${replace ? '?replace=true' : ''}`, { quantity }, 'PUT'),
-      )
+          : await api<Cart>(`${path}${replace ? '?replace=true' : ''}`, { quantity }, 'PUT')
+      // Ask again so the discount matches the new total.
+      setCart(coupon ? await api<Cart>(`/cart?coupon=${encodeURIComponent(coupon)}`) : changed)
       setPending(null)
     } catch (problem) {
       const { message } = problem as ApiError
@@ -45,7 +47,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const setQuantity = (menuItemId: number, quantity: number) => change(menuItemId, quantity)
 
   return (
-    <CartContext.Provider value={{ cart, error, busy, setQuantity, reload }}>
+    <CartContext.Provider value={{ cart, error, busy, setQuantity, reload, coupon, applyCoupon: setCoupon }}>
       {children}
       {pending && (
         <div className="overlay">

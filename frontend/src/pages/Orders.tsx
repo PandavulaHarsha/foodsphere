@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { api, ApiError } from '../api'
 import { useCart } from '../cart-context'
+import { RateOrder } from '../components/RateOrder'
 import { PAYMENTS, rupees, type Order } from '../types'
 import { useLoad } from '../useLoad'
 
@@ -87,7 +88,14 @@ export function Orders() {
               </li>
             ))}
           </ul>
+          {order.discount_paise > 0 && (
+            <p className="ok">
+              You saved {rupees(order.discount_paise)} with {order.coupon_code}
+            </p>
+          )}
           <p className="note">Deliver to: {order.address}</p>
+          {order.review_stars !== null && <p className="rating">You rated this ★ {order.review_stars}</p>}
+          {order.status === 'Delivered' && order.review_stars === null && <RateOrder id={order.id} onDone={refresh} />}
           <div className="row">
             <button disabled={busy} onClick={() => reorder(order.id)}>
               {confirming === `reorder-${order.id}` ? 'Replace my cart?' : 'Reorder'}

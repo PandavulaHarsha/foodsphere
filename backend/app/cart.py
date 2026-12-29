@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from .coupons import apply_coupon
 from .database import get_db
 from .models import CartItem, MenuItem, Restaurant, User
 from .security import current_user
@@ -46,6 +47,9 @@ class CartOut(BaseModel):
     delivery_fee_paise: int
     tax_paise: int
     total_paise: int
+    coupon_code: str = ""
+    discount_paise: int = 0
+    coupon_error: str = ""
 
 
 def lock_user(db: Session, user: User) -> None:
@@ -63,7 +67,7 @@ def cart_rows(db: Session, user: User) -> list[tuple[CartItem, MenuItem]]:
     return [(line, item) for line, item in db.execute(query)]
 
 
-def build_cart(db: Session, user: User) -> CartOut:
+def build_cart(db: Session, user: User, coupon: str = "") -> CartOut:
     """Prices and totals always come from the database, never from the browser."""
     rows = cart_rows(db, user)
     lines = [
@@ -80,6 +84,9 @@ def build_cart(db: Session, user: User) -> CartOut:
     restaurant = db.get(Restaurant, rows[0][1].restaurant_id) if rows else None
     item_total = sum(line.line_total_paise for line in lines)
     fee, tax, total = bill(item_total)
+    code, discount, problem = coupon.strip().upper(), 0, ""
+    if code and lines:
+        discount, problem = apply_coupon(db, user, code, item_total)
     return CartOut(
         restaurant_id=restaurant.id if restaurant else None,
         restaurant_name=restaurant.name if restaurant else None,
@@ -87,13 +94,16 @@ def build_cart(db: Session, user: User) -> CartOut:
         item_total_paise=item_total,
         delivery_fee_paise=fee,
         tax_paise=tax,
-        total_paise=total,
+        total_paise=total - discount,
+        coupon_code=code if discount else "",
+        discount_paise=discount,
+        coupon_error=problem,
     )
 
 
 @router.get("", response_model=CartOut)
-def get_cart(user: User = Depends(current_user), db: Session = Depends(get_db)):
-    return build_cart(db, user)
+def get_cart(coupon: str = "", user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return build_cart(db, user, coupon)
 
 
 @router.put("/items/{menu_item_id}", response_model=CartOut)

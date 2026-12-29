@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useCart } from '../cart-context'
 import { QuantityButtons } from '../components/QuantityButtons'
-import { rupees, type Menu as MenuData } from '../types'
+import { rupees, type Menu as MenuData, type Review } from '../types'
 import { useLoad } from '../useLoad'
 
 export function Menu() {
@@ -10,6 +10,7 @@ export function Menu() {
   const { data, error } = useLoad<MenuData>(`/restaurants/${encodeURIComponent(id ?? '')}/menu`)
   const { cart, busy, setQuantity } = useCart()
   const [vegOnly, setVegOnly] = useState(false)
+  const { data: reviews } = useLoad<Review[]>(`/restaurants/${encodeURIComponent(id ?? '')}/reviews`)
 
   if (error) return <p className="down">{error}</p>
   if (!data) return <p>Loading...</p>
@@ -35,7 +36,9 @@ export function Menu() {
             <article key={item.id} className="card">
               <img src={item.image_url} alt={item.name} />
               <div>
+                {item.is_bestseller && <span className="badge">Bestseller</span>}
                 <h2>{item.name}</h2>
+                <p className="note">{item.description}</p>
                 <p className={item.is_veg ? 'diet veg' : 'diet nonveg'}>{item.is_veg ? 'Veg' : 'Non-veg'}</p>
                 <div className="row">
                   <strong>{rupees(item.price_paise)}</strong>
@@ -54,6 +57,18 @@ export function Menu() {
           )
         })}
       </div>
+      <section className="reviews">
+        <h2>Reviews</h2>
+        {reviews?.length === 0 && <p>No reviews yet.</p>}
+        <ul className="summary">
+          {reviews?.map((review, index) => (
+            <li key={index}>
+              <span className="rating">★ {review.stars}</span> <strong>{review.author_name}</strong>
+              {review.comment && <p>{review.comment}</p>}
+            </li>
+          ))}
+        </ul>
+      </section>
     </>
   )
 }

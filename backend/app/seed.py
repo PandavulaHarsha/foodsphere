@@ -5,9 +5,75 @@
 from sqlalchemy import select
 
 from .database import SessionLocal
-from .models import MenuItem, Restaurant
+from .models import MenuItem, Restaurant, Review
 
 VEG, NON_VEG = True, False
+
+DESCRIPTIONS = {
+    "masala-dosa": "Crisp dosa with spiced potato, sambar and chutneys",
+    "ghee-roast-dosa": "Golden dosa roasted in ghee",
+    "paper-dosa": "Extra long, thin and crisp",
+    "plain-dosa": "Classic dosa with chutney and sambar",
+    "idli-sambar": "Steamed rice cakes with sambar",
+    "soft-idli-platter": "A plate of soft idlis with chutneys",
+    "thatte-idli": "Large flat idlis, Karnataka style",
+    "filter-coffee": "Strong South Indian coffee with frothy milk",
+    "chicken-biryani": "Spiced rice cooked with tender chicken",
+    "mutton-biryani": "Slow cooked mutton layered with basmati rice",
+    "veg-biryani": "Fragrant rice with vegetables and herbs",
+    "paneer-butter-masala": "Paneer in a creamy tomato gravy",
+    "paneer-tikka": "Chargrilled paneer with spices",
+    "chicken-tikka": "Skewered chicken from the grill",
+    "butter-chicken": "Chicken in a rich buttery tomato sauce",
+    "butter-naan": "Soft tandoor bread brushed with butter",
+    "margherita-pizza": "Tomato, mozzarella and fresh basil",
+    "bbq-chicken-pizza": "Smoky chicken with onions",
+    "garden-veggie-pizza": "Peppers, onions and fresh greens",
+    "olive-capsicum-pizza": "Black olives, capsicum and sweet corn",
+    "garlic-bread": "Toasted with garlic butter and herbs",
+    "penne-rosa": "Penne in a creamy tomato sauce",
+    "keema-penne": "Penne with spiced minced mutton",
+    "chicken-alfredo": "Pasta and chicken in white sauce",
+    "veg-hakka-noodles": "Wok tossed noodles with vegetables",
+    "chilli-garlic-noodles": "Spicy noodles with garlic",
+    "egg-noodle-bowl": "Noodles topped with a boiled egg",
+    "veg-fried-rice": "Rice tossed with fresh vegetables",
+    "prawn-fried-rice": "Fried rice with prawns and lemon",
+    "egg-fried-rice": "Fried rice with scrambled egg",
+    "veg-spring-rolls": "Crisp rolls with a vegetable filling",
+    "chilli-paneer": "Paneer in a spicy Indo-Chinese sauce",
+    "classic-cheeseburger": "Mutton patty, cheese, lettuce and tomato",
+    "smash-burger": "Two smashed patties with cheese and pickles",
+    "loaded-burger": "Double patty with house sauce",
+    "herb-fries": "Fries with herbs and ketchup",
+    "salted-fries": "Classic crisp fries",
+    "grilled-corn-sandwich": "Grilled sandwich with sweet corn and cheese",
+    "chicken-club-sandwich": "Layers of chicken, cheese and salad",
+    "vanilla-milkshake": "Thick shake with whipped cream",
+    "malai-jamun": "Soft jamuns with a cream filling",
+    "mithai-box": "A box of mixed Indian sweets",
+    "chocolate-brownie": "Dense, fudgy brownie",
+    "berry-cheesecake": "Creamy cheesecake with berry topping",
+    "ice-cream-cone": "A scoop in a crisp waffle cone",
+    "strawberry-donuts": "Two donuts with strawberry glaze",
+    "syrup-waffle": "Warm waffle with syrup",
+    "chocolate-cake": "A whole cake with chocolate frosting",
+}
+
+BESTSELLERS = {
+    "masala-dosa", "filter-coffee", "chicken-biryani", "paneer-butter-masala", "margherita-pizza", "garlic-bread",
+    "veg-hakka-noodles", "chilli-paneer", "classic-cheeseburger", "salted-fries", "chocolate-brownie", "malai-jamun",
+}
+
+# Made-up reviews, so restaurants do not look empty.
+SAMPLE_AUTHORS = ["Priya", "Rahul", "Sneha", "Arjun", "Kavya"]
+SAMPLE_COMMENTS = [
+    (5, "Loved it. Fresh and tasty."),
+    (4, "Good food, well packed."),
+    (5, "Will order again."),
+    (4, "Nice portion for the price."),
+    (3, "Tasty, but could be a bit hotter."),
+]
 
 # name, category, description, rating, delivery minutes, cover photo, dishes (photo, name, price in rupees, veg)
 RESTAURANTS = [
@@ -102,7 +168,18 @@ def seed() -> None:
                     db.add(item)
                 item.price_paise = rupees * 100
                 item.is_veg = veg
+                item.description = DESCRIPTIONS[photo]
+                item.is_bestseller = photo in BESTSELLERS
                 item.image_url = image_url(photo)
+            # Higher rated restaurants get more of the five-star samples.
+            if db.scalar(select(Review.id).where(Review.restaurant_id == restaurant.id, Review.user_id.is_(None))):
+                continue
+            picks = [0, 2, 0, 1, 3] if rating >= 4.5 else [0, 1, 3, 2, 4]
+            for author, pick in zip(SAMPLE_AUTHORS, picks):
+                stars, comment = SAMPLE_COMMENTS[pick]
+                db.add(
+                    Review(restaurant_id=restaurant.id, author_name=f"{author} (sample)", stars=stars, comment=comment)
+                )
         db.commit()
 
 

@@ -183,3 +183,64 @@ def test_cannot_cancel_or_reorder_someone_elses_order(client, auth, menu):
 
     assert client.post(f"/api/orders/{order_id}/cancel", headers=other).status_code == 404
     assert client.post(f"/api/orders/{order_id}/reorder", headers=other).status_code == 404
+
+
+def delivered_order(client, auth, menu):
+    order_id = order_margherita(client, auth, menu).json()["id"]
+    with SessionLocal() as db:
+        db.execute(update(Order).where(Order.id == order_id).values(created_at=Order.created_at - timedelta(minutes=7)))
+        db.commit()
+    return order_id
+
+
+@pytest.mark.parametrize(
+    "code, quantity, discount",
+    [("FIRST50", 2, 5000), ("first50", 2, 5000), ("SAVE10", 3, 5970), ("SAVE10", 6, 10000), ("SAVE10", 2, 0), ("NOPE", 2, 0)],
+)
+def test_coupon_discount(client, auth, menu, code, quantity, discount):
+    put(client, auth, menu["Margherita"], quantity)
+
+    cart = client.get("/api/cart", params={"coupon": code}, headers=auth).json()
+
+    assert cart["discount_paise"] == discount
+    assert bool(cart["coupon_error"]) == (discount == 0)
+    assert cart["total_paise"] == bill(19900 * quantity)[2] - discount
+
+
+def test_coupon_on_order_and_first_order_rule(client, auth, menu):
+    order = order_margherita(client, auth, menu, coupon="FIRST50").json()
+    assert (order["coupon_code"], order["discount_paise"]) == ("FIRST50", 5000)
+
+    assert order_margherita(client, auth, menu, coupon="FIRST50").status_code == 409
+
+
+def test_review_only_delivered_orders_and_only_once(client, auth, menu):
+    early = order_margherita(client, auth, menu).json()["id"]
+    assert client.post(f"/api/orders/{early}/review", json={"stars": 5}, headers=auth).status_code == 409
+
+    order_id = delivered_order(client, auth, menu)
+    response = client.post(f"/api/orders/{order_id}/review", json={"stars": 2, "comment": "Cold"}, headers=auth)
+    assert response.json()["review_stars"] == 2
+    assert client.post(f"/api/orders/{order_id}/review", json={"stars": 5}, headers=auth).status_code == 409
+
+    pizza = client.get("/api/restaurants", params={"q": "Pizza Corner"}).json()[0]
+    assert pizza["rating"] == 2.0
+    assert client.get(f"/api/restaurants/{pizza['id']}/reviews").json() == [
+        {"author_name": "Ravi", "stars": 2, "comment": "Cold"}
+    ]
+
+
+@pytest.mark.parametrize("stars", [0, 6])
+def test_review_rejects_bad_stars(client, auth, menu, stars):
+    order_id = delivered_order(client, auth, menu)
+    assert client.post(f"/api/orders/{order_id}/review", json={"stars": stars}, headers=auth).status_code == 422
+
+
+def test_favourites(client, auth, menu):
+    first = client.get("/api/restaurants").json()[0]["id"]
+
+    client.put(f"/api/favourites/{first}", headers=auth)
+    assert client.put(f"/api/favourites/{first}", headers=auth).json() == [first]
+    assert client.delete(f"/api/favourites/{first}", headers=auth).json() == []
+    assert client.put("/api/favourites/999", headers=auth).status_code == 404
+    assert client.get("/api/favourites").status_code == 401

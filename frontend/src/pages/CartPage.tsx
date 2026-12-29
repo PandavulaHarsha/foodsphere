@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useCart } from '../cart-context'
 import { Bill } from '../components/Bill'
+import { CouponBox } from '../components/CouponBox'
 import { QuantityButtons } from '../components/QuantityButtons'
 import { rupees } from '../types'
 
@@ -36,6 +37,7 @@ export function CartPage() {
           </li>
         ))}
       </ul>
+      <CouponBox />
       <Bill {...cart} />
       <Link to="/checkout" className="button">
         Go to checkout

@@ -3,13 +3,13 @@ from datetime import datetime, timedelta, timezone
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from .cart import CartOut, build_cart, cart_rows, lock_user
 from .database import get_db
-from .models import CartItem, MenuItem, Order, OrderItem, Restaurant, User
+from .models import CartItem, MenuItem, Order, OrderItem, Restaurant, Review, User
 from .security import current_user
 
 router = APIRouter(prefix="/api/orders")
@@ -35,6 +35,7 @@ class Checkout(BaseModel):
     address: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=500)]
     payment_method: Literal["DEMO_UPI", "DEMO_CARD", "CASH"] = "DEMO_UPI"
     save_address: bool = False
+    coupon: str = ""
 
 
 class OrderLine(BaseModel):
@@ -51,6 +52,9 @@ class OrderOut(BaseModel):
     delivery_fee_paise: int
     tax_paise: int
     total_paise: int
+    coupon_code: str
+    discount_paise: int
+    review_stars: int | None
     address: str
     payment_method: str
     created_at: datetime
@@ -67,6 +71,9 @@ def order_out(db: Session, order: Order, now: datetime) -> OrderOut:
         delivery_fee_paise=order.delivery_fee_paise,
         tax_paise=order.tax_paise,
         total_paise=order.total_paise,
+        coupon_code=order.coupon_code,
+        discount_paise=order.discount_paise,
+        review_stars=db.scalar(select(Review.stars).where(Review.order_id == order.id)),
         address=order.address,
         payment_method=order.payment_method,
         created_at=order.created_at.replace(tzinfo=timezone.utc),
@@ -86,7 +93,9 @@ def place_order(data: Checkout, user: User = Depends(current_user), db: Session 
         raise HTTPException(400, "Your cart is empty")
     if not all(item.is_available for _, item in rows):
         raise HTTPException(409, "A dish in your cart is no longer available. Please remove it.")
-    cart = build_cart(db, user)
+    cart = build_cart(db, user, data.coupon)
+    if cart.coupon_error:
+        raise HTTPException(409, cart.coupon_error)
     order = Order(
         user_id=user.id,
         restaurant_id=cart.restaurant_id,
@@ -94,6 +103,8 @@ def place_order(data: Checkout, user: User = Depends(current_user), db: Session 
         delivery_fee_paise=cart.delivery_fee_paise,
         tax_paise=cart.tax_paise,
         total_paise=cart.total_paise,
+        coupon_code=cart.coupon_code,
+        discount_paise=cart.discount_paise,
         status="PLACED",
         address=data.address,
         payment_method=data.payment_method,
@@ -162,3 +173,33 @@ def reorder(order_id: int, user: User = Depends(current_user), db: Session = Dep
         db.add(CartItem(user_id=user.id, menu_item_id=item.id, quantity=line.quantity))
     db.commit()
     return build_cart(db, user)
+
+
+class NewReview(BaseModel):
+    stars: int = Field(ge=1, le=5)
+    comment: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] = ""
+
+
+@router.post("/{order_id}/review", response_model=OrderOut, status_code=201)
+def review_order(order_id: int, data: NewReview, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """One review for each delivered order."""
+    lock_user(db, user)
+    order = own_order(db, user, order_id)
+    now = database_time(db)
+    if current_status(order, now) != "Delivered":
+        raise HTTPException(409, "You can rate an order after it is delivered")
+    if db.scalar(select(Review.id).where(Review.order_id == order.id)):
+        raise HTTPException(409, "You have already rated this order")
+    db.add(
+        Review(
+            restaurant_id=order.restaurant_id,
+            user_id=user.id,
+            order_id=order.id,
+            # Only the first name is shown to other people.
+            author_name=user.name.split()[0],
+            stars=data.stars,
+            comment=data.comment,
+        )
+    )
+    db.commit()
+    return order_out(db, order, now)

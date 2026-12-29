@@ -1,4 +1,4 @@
-"""The six database tables. Money is stored in paise (100 paise = 1 rupee)."""
+"""The database tables. Money is stored in paise (100 paise = 1 rupee)."""
 from datetime import datetime
 
 from sqlalchemy import ForeignKey, String, UniqueConstraint, func
@@ -39,6 +39,8 @@ class MenuItem(Base):
     price_paise: Mapped[int]
     image_url: Mapped[str] = mapped_column(String(500))
     is_veg: Mapped[bool]
+    description: Mapped[str] = mapped_column(String(300), server_default="")
+    is_bestseller: Mapped[bool] = mapped_column(server_default="false")
     is_available: Mapped[bool] = mapped_column(default=True)
 
 
@@ -62,6 +64,8 @@ class Order(Base):
     delivery_fee_paise: Mapped[int] = mapped_column(server_default="0")
     tax_paise: Mapped[int] = mapped_column(server_default="0")
     total_paise: Mapped[int]
+    coupon_code: Mapped[str] = mapped_column(String(20), server_default="")
+    discount_paise: Mapped[int] = mapped_column(server_default="0")
     status: Mapped[str] = mapped_column(String(30))
     address: Mapped[str] = mapped_column(String(500))
     payment_method: Mapped[str] = mapped_column(String(20), default="DUMMY")
@@ -77,3 +81,24 @@ class OrderItem(Base):
     name: Mapped[str] = mapped_column(String(100))
     price_paise: Mapped[int]
     quantity: Mapped[int]
+
+
+class Review(Base):
+    __tablename__ = "reviews"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    restaurant_id: Mapped[int] = mapped_column(ForeignKey("restaurants.id"), index=True)
+    # Both are empty for the made-up sample reviews.
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    order_id: Mapped[int | None] = mapped_column(ForeignKey("orders.id"), unique=True)
+    author_name: Mapped[str] = mapped_column(String(100))
+    stars: Mapped[int]
+    comment: Mapped[str] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Favourite(Base):
+    __tablename__ = "favourites"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    restaurant_id: Mapped[int] = mapped_column(ForeignKey("restaurants.id"), primary_key=True)

@@ -32,3 +32,11 @@ Use made-up details and a password you do not use anywhere else.
 | 25 | Press "Reorder" with other food in the cart | Asks "Replace my cart?", then shows the old dishes | |
 | 26 | Place an order with "Save this address" ticked, then checkout again | The address is already filled in | |
 | 27 | Change name and address on the profile page | "Saved." and the new name appears at the top | |
+| 28 | Tap the FIRST50 banner, add food worth Rs 200 or more, open the cart | Rs 50 is taken off | |
+| 29 | Apply FIRST50 after you already have an order | "This code is only for your first order" | |
+| 30 | Apply SAVE10 below Rs 400, then add more food | Says how much more is needed, then takes 10% off (at most Rs 100) | |
+| 31 | Apply a made-up code | "This code does not exist" | |
+| 32 | Heart two restaurants, tap "Favourites", refresh and tap it again | Only those two, and they are still hearted | |
+| 33 | Open a menu | Dishes have descriptions, some say "Bestseller", reviews are below | |
+| 34 | After an order shows "Delivered" (6 minutes), rate it with a comment | "You rated this", and your review is on the restaurant page | |
+| 35 | Look at an order you already rated | No second rating form | |

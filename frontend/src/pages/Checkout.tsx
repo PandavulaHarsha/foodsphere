@@ -7,7 +7,7 @@ import { Bill } from '../components/Bill'
 import { PAYMENTS, rupees, type Order } from '../types'
 
 export function Checkout() {
-  const { cart, reload } = useCart()
+  const { cart, reload, applyCoupon } = useCart()
   const { user, updateUser } = useAuth()
   const navigate = useNavigate()
   const [error, setError] = useState('')
@@ -27,7 +27,9 @@ export function Checkout() {
         address: form.get('address'),
         payment_method: form.get('payment'),
         save_address: form.get('save') === 'on',
+        coupon: cart.coupon_code,
       })
+      applyCoupon('')
       api<User>('/auth/me')
         .then(updateUser)
         .catch(() => {})

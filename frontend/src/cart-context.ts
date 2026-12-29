@@ -8,6 +8,9 @@ type CartState = {
   // Sets how many of a dish are in the cart. Zero removes it.
   setQuantity: (menuItemId: number, quantity: number) => Promise<void>
   reload: () => Promise<void>
+  // The code the user chose. The server decides whether it applies.
+  coupon: string
+  applyCoupon: (code: string) => void
 }
 
 export const CartContext = createContext<CartState | null>(null)

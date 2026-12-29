@@ -17,6 +17,8 @@ export type MenuItem = {
   image_url: string
   is_veg: boolean
   is_available: boolean
+  description: string
+  is_bestseller: boolean
 }
 
 export type Menu = { restaurant: Restaurant; items: MenuItem[] }
@@ -38,12 +40,18 @@ export type Cart = {
   delivery_fee_paise: number
   tax_paise: number
   total_paise: number
+  coupon_code: string
+  discount_paise: number
+  coupon_error: string
 }
 
 export type Order = {
   id: number
   restaurant_name: string
   status: string
+  coupon_code: string
+  discount_paise: number
+  review_stars: number | null
   item_total_paise: number
   delivery_fee_paise: number
   tax_paise: number
@@ -62,3 +70,7 @@ export const PAYMENTS: Record<string, string> = {
   DEMO_CARD: 'Demo card',
   CASH: 'Cash on delivery',
 }
+
+export type Review = { author_name: string; stars: number; comment: string }
+
+export type Coupon = { code: string; title: string }

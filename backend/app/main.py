@@ -6,7 +6,9 @@ from sqlalchemy.exc import SQLAlchemyError
 from .auth import router as auth_router
 from .cart import router as cart_router
 from .catalog import router as catalog_router
+from .coupons import router as coupons_router
 from .database import engine
+from .favourites import router as favourites_router
 from .orders import router as orders_router
 
 app = FastAPI(title="FoodSphere API")
@@ -14,6 +16,8 @@ app.include_router(auth_router)
 app.include_router(catalog_router)
 app.include_router(cart_router)
 app.include_router(orders_router)
+app.include_router(coupons_router)
+app.include_router(favourites_router)
 
 
 @app.get("/api/health")
