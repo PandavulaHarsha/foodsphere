@@ -1,0 +1,14 @@
+main {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 32px 16px;
+  text-align: center;
+}
+
+.ok {
+  color: #17803d;
+}
+
+.down {
+  color: #c0262d;
+}
