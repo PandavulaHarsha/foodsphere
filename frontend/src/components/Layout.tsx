@@ -21,8 +21,9 @@ function Header() {
           </NavLink>
           <NavLink to="/cart">Cart ({count})</NavLink>
           <NavLink to="/orders">My orders</NavLink>
+          <NavLink to="/profile">{user?.name}</NavLink>
           <button className="link" onClick={signOut}>
-            Log out ({user?.name})
+            Log out
           </button>
         </nav>
       </header>

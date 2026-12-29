@@ -18,8 +18,17 @@ Use made-up details and a password you do not use anywhere else.
 | 11 | Add a dish from a second restaurant, choose "Keep my cart" | Cart unchanged | |
 | 12 | Repeat and choose "Empty and add" | Cart holds only the new dish | |
 | 13 | Checkout with an empty or very short address | The form refuses it | |
-| 14 | Enter an address and press "Demo payment" | Order appears in My Orders, cart is empty | |
+| 14 | Enter an address and press "Place demo order" | Order appears in My Orders, cart is empty | |
 | 15 | Keep My Orders open for 6 minutes | Placed, Preparing, Out for delivery, Delivered | |
 | 16 | Log in as a second new user | No orders and an empty cart | |
 | 17 | Open on a narrow window or phone | No sideways scrolling | |
 | 18 | Stop the database (`docker stop foodsphere-db`), use the app, start it again | An error message, no blank page, then it works again | |
+| 19 | Tap a category such as "Pizza", then "All" | Only that category, then every restaurant | |
+| 20 | Sort by rating, delivery time and price | The order of restaurants matches the choice | |
+| 21 | Check the bill with items under Rs 500, then Rs 500 or more | Delivery Rs 40, then Free; tax is 5% of the item total | |
+| 22 | Order with each payment choice | My Orders shows the chosen one | |
+| 23 | Cancel an order within 1 minute (two presses) | Status shows "Cancelled" | |
+| 24 | Wait more than 1 minute after ordering | "Cancel order" is gone | |
+| 25 | Press "Reorder" with other food in the cart | Asks "Replace my cart?", then shows the old dishes | |
+| 26 | Place an order with "Save this address" ticked, then checkout again | The address is already filled in | |
+| 27 | Change name and address on the profile page | "Saved." and the new name appears at the top | |

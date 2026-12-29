@@ -1,7 +1,7 @@
 """Restaurants and their menus."""
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from .database import get_db
@@ -16,10 +16,12 @@ class RestaurantOut(BaseModel):
     id: int
     name: str
     description: str
+    category: str
     image_url: str
     rating: float
     delivery_minutes: int
     matching_dishes: list[str] = []
+    starting_price_paise: int = 0
 
 
 class MenuItemOut(BaseModel):
@@ -57,10 +59,14 @@ def list_restaurants(q: str = "", db: Session = Depends(get_db)):
                 Restaurant.id.in_(dishes),
             )
         )
+    cheapest = dict(
+        db.execute(select(MenuItem.restaurant_id, func.min(MenuItem.price_paise)).group_by(MenuItem.restaurant_id)).all()
+    )
     found = []
     for restaurant in db.scalars(query):
         result = RestaurantOut.model_validate(restaurant)
         result.matching_dishes = dishes.get(restaurant.id, [])
+        result.starting_price_paise = cheapest.get(restaurant.id, 0)
         found.append(result)
     return found
 

@@ -11,6 +11,18 @@ from .security import current_user
 router = APIRouter(prefix="/api/cart")
 
 MAX_QUANTITY = 20
+DELIVERY_FEE_PAISE = 4000
+FREE_DELIVERY_FROM_PAISE = 50000
+TAX_PERCENT = 5
+
+
+def bill(item_total: int) -> tuple[int, int, int]:
+    """Delivery fee, tax and the amount to pay, all in paise."""
+    if item_total == 0:
+        return 0, 0, 0
+    fee = 0 if item_total >= FREE_DELIVERY_FROM_PAISE else DELIVERY_FEE_PAISE
+    tax = (item_total * TAX_PERCENT + 50) // 100
+    return fee, tax, item_total + fee + tax
 
 
 class Quantity(BaseModel):
@@ -30,6 +42,9 @@ class CartOut(BaseModel):
     restaurant_id: int | None
     restaurant_name: str | None
     items: list[CartLine]
+    item_total_paise: int
+    delivery_fee_paise: int
+    tax_paise: int
     total_paise: int
 
 
@@ -63,11 +78,16 @@ def build_cart(db: Session, user: User) -> CartOut:
         for line, item in rows
     ]
     restaurant = db.get(Restaurant, rows[0][1].restaurant_id) if rows else None
+    item_total = sum(line.line_total_paise for line in lines)
+    fee, tax, total = bill(item_total)
     return CartOut(
         restaurant_id=restaurant.id if restaurant else None,
         restaurant_name=restaurant.name if restaurant else None,
         items=lines,
-        total_paise=sum(line.line_total_paise for line in lines),
+        item_total_paise=item_total,
+        delivery_fee_paise=fee,
+        tax_paise=tax,
+        total_paise=total,
     )
 
 

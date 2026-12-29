@@ -1,4 +1,4 @@
-export type User = { id: number; name: string; email: string }
+export type User = { id: number; name: string; email: string; address: string }
 export type Session = { token: string; user: User }
 
 const TOKEN_KEY = 'foodsphere_token'

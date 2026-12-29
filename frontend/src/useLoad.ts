@@ -5,6 +5,8 @@ import { api, ApiError } from './api'
 export function useLoad<T>(path: string, refreshMs?: number) {
   const [result, setResult] = useState<{ path: string; data?: T; error: string }>({ path, error: '' })
 
+  const [version, setVersion] = useState(0)
+
   useEffect(() => {
     let current = true
     const load = () =>
@@ -21,7 +23,7 @@ export function useLoad<T>(path: string, refreshMs?: number) {
       current = false
       clearInterval(timer)
     }
-  }, [path, refreshMs])
+  }, [path, refreshMs, version])
 
-  return { data: result.data, error: result.error }
+  return { data: result.data, error: result.error, refresh: () => setVersion((v) => v + 1) }
 }

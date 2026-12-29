@@ -29,6 +29,16 @@ class UserOut(BaseModel):
     id: int
     name: str
     email: str
+    address: str
+
+
+class ProfileUpdate(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+    address: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
+
+
+def user_out(user: User) -> UserOut:
+    return UserOut(id=user.id, name=user.name, email=user.email, address=user.address)
 
 
 class TokenOut(BaseModel):
@@ -37,7 +47,7 @@ class TokenOut(BaseModel):
 
 
 def token_response(user: User) -> TokenOut:
-    return TokenOut(token=create_token(user.id), user=UserOut(id=user.id, name=user.name, email=user.email))
+    return TokenOut(token=create_token(user.id), user=user_out(user))
 
 
 @router.post("/signup", response_model=TokenOut, status_code=201)
@@ -61,4 +71,12 @@ def login(data: LoginRequest, db: Session = Depends(get_db)):
 
 @router.get("/me", response_model=UserOut)
 def me(user: User = Depends(current_user)):
-    return UserOut(id=user.id, name=user.name, email=user.email)
+    return user_out(user)
+
+
+@router.put("/me", response_model=UserOut)
+def update_me(data: ProfileUpdate, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    user.name = data.name
+    user.address = data.address
+    db.commit()
+    return user_out(user)

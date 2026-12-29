@@ -5,6 +5,7 @@ type Auth = {
   user: User | null
   signIn: (session: Session) => void
   signOut: () => void
+  updateUser: (user: User) => void
 }
 
 export const AuthContext = createContext<Auth | null>(null)

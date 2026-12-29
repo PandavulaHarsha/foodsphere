@@ -9,9 +9,9 @@ from .models import MenuItem, Restaurant
 
 VEG, NON_VEG = True, False
 
-# name, description, rating, delivery minutes, cover photo, dishes (photo, name, price in rupees, veg)
+# name, category, description, rating, delivery minutes, cover photo, dishes (photo, name, price in rupees, veg)
 RESTAURANTS = [
-    ("Tiffin Tales", "South Indian breakfast and filter coffee", 4.6, 25, "masala-dosa", [
+    ("Tiffin Tales", "South Indian", "South Indian breakfast and filter coffee", 4.6, 25, "masala-dosa", [
         ("masala-dosa", "Masala Dosa", 110, VEG),
         ("ghee-roast-dosa", "Ghee Roast Dosa", 130, VEG),
         ("paper-dosa", "Paper Dosa", 120, VEG),
@@ -21,7 +21,7 @@ RESTAURANTS = [
         ("thatte-idli", "Thatte Idli", 75, VEG),
         ("filter-coffee", "Filter Coffee", 40, VEG),
     ]),
-    ("Dum and Handi", "Biryani, kebabs and North Indian curries", 4.5, 40, "mutton-biryani", [
+    ("Dum and Handi", "Biryani", "Biryani, kebabs and North Indian curries", 4.5, 40, "mutton-biryani", [
         ("chicken-biryani", "Chicken Biryani", 260, NON_VEG),
         ("mutton-biryani", "Mutton Biryani", 340, NON_VEG),
         ("veg-biryani", "Veg Biryani", 210, VEG),
@@ -31,7 +31,7 @@ RESTAURANTS = [
         ("butter-chicken", "Butter Chicken", 290, NON_VEG),
         ("butter-naan", "Butter Naan", 50, VEG),
     ]),
-    ("Crust Theory", "Pizza, pasta and garlic bread", 4.3, 35, "margherita-pizza", [
+    ("Crust Theory", "Pizza", "Pizza, pasta and garlic bread", 4.3, 35, "margherita-pizza", [
         ("margherita-pizza", "Margherita Pizza", 199, VEG),
         ("bbq-chicken-pizza", "BBQ Chicken Pizza", 329, NON_VEG),
         ("garden-veggie-pizza", "Garden Veggie Pizza", 259, VEG),
@@ -41,7 +41,7 @@ RESTAURANTS = [
         ("keema-penne", "Keema Penne", 269, NON_VEG),
         ("chicken-alfredo", "Chicken Alfredo", 279, NON_VEG),
     ]),
-    ("Wok Lane", "Indo-Chinese noodles, rice and starters", 4.2, 30, "veg-hakka-noodles", [
+    ("Wok Lane", "Chinese", "Indo-Chinese noodles, rice and starters", 4.2, 30, "veg-hakka-noodles", [
         ("veg-hakka-noodles", "Veg Hakka Noodles", 160, VEG),
         ("chilli-garlic-noodles", "Chilli Garlic Noodles", 170, VEG),
         ("egg-noodle-bowl", "Egg Noodle Bowl", 190, NON_VEG),
@@ -51,7 +51,7 @@ RESTAURANTS = [
         ("veg-spring-rolls", "Veg Spring Rolls", 140, VEG),
         ("chilli-paneer", "Chilli Paneer", 220, VEG),
     ]),
-    ("Bun Yard", "Burgers, sandwiches, fries and shakes", 4.1, 25, "classic-cheeseburger", [
+    ("Bun Yard", "Burgers", "Burgers, sandwiches, fries and shakes", 4.1, 25, "classic-cheeseburger", [
         ("classic-cheeseburger", "Classic Mutton Cheeseburger", 199, NON_VEG),
         ("smash-burger", "Double Smash Mutton Burger", 279, NON_VEG),
         ("loaded-burger", "Loaded Mutton Burger", 249, NON_VEG),
@@ -61,7 +61,7 @@ RESTAURANTS = [
         ("chicken-club-sandwich", "Chicken Club Sandwich", 189, NON_VEG),
         ("vanilla-milkshake", "Vanilla Milkshake", 129, VEG),
     ]),
-    ("Sweet Orbit", "Indian sweets, cakes and ice cream", 4.7, 20, "chocolate-cake", [
+    ("Sweet Orbit", "Desserts", "Indian sweets, cakes and ice cream", 4.7, 20, "chocolate-cake", [
         ("malai-jamun", "Malai Jamun", 110, VEG),
         ("mithai-box", "Assorted Mithai Box", 320, VEG),
         ("chocolate-brownie", "Chocolate Brownie", 120, VEG),
@@ -80,11 +80,12 @@ def image_url(photo: str) -> str:
 
 def seed() -> None:
     with SessionLocal() as db:
-        for name, description, rating, minutes, cover, dishes in RESTAURANTS:
+        for name, category, description, rating, minutes, cover, dishes in RESTAURANTS:
             restaurant = db.scalar(select(Restaurant).where(Restaurant.name == name))
             if restaurant is None:
                 restaurant = Restaurant(name=name)
                 db.add(restaurant)
+            restaurant.category = category
             restaurant.description = description
             restaurant.rating = rating
             restaurant.delivery_minutes = minutes

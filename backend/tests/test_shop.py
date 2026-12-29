@@ -3,8 +3,9 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import update
 
+from app.cart import bill
 from app.database import SessionLocal
-from app.models import MenuItem
+from app.models import MenuItem, Order
 from app.orders import status_for
 
 ADDRESS = {"address": "12 MG Road, Hyderabad"}
@@ -39,10 +40,10 @@ def test_cart_add_change_remove_and_total(client, auth, menu):
     put(client, auth, menu["Chicken Biryani"], 1)
     cart = put(client, auth, menu["Paneer Tikka"], 3).json()
 
-    assert cart["total_paise"] == 3 * 22000 + 28050
+    assert cart["item_total_paise"] == 3 * 22000 + 28050
     assert len(cart["items"]) == 2
     cart = client.delete(f"/api/cart/items/{menu['Paneer Tikka']}", headers=auth).json()
-    assert cart["total_paise"] == 28050
+    assert cart["item_total_paise"] == 28050
 
 
 @pytest.mark.parametrize("quantity", [0, -1, 21, 1.5])
@@ -75,7 +76,7 @@ def test_checkout_creates_order_and_empties_cart(client, auth, menu):
 
     assert response.status_code == 201
     order = response.json()
-    assert (order["total_paise"], order["status"], order["payment_method"]) == (44000, "Placed", "DUMMY")
+    assert (order["total_paise"], order["status"], order["payment_method"]) == (50200, "Placed", "DEMO_UPI")
     assert client.get("/api/cart", headers=auth).json()["items"] == []
     assert client.post("/api/orders", json=ADDRESS, headers=auth).status_code == 400
 
@@ -113,3 +114,72 @@ def test_checkout_needs_a_real_address(client, auth, menu):
 )
 def test_order_status_moves_with_time(seconds, status):
     assert status_for(timedelta(seconds=seconds)) == status
+
+
+@pytest.mark.parametrize(
+    "item_total, expected",
+    [(0, (0, 0, 0)), (19900, (4000, 995, 24895)), (49999, (4000, 2500, 56499)), (50000, (0, 2500, 52500))],
+)
+def test_bill(item_total, expected):
+    assert bill(item_total) == expected
+
+
+def order_margherita(client, auth, menu, **extra):
+    put(client, auth, menu["Margherita"], 2)
+    return client.post("/api/orders", json={**ADDRESS, **extra}, headers=auth)
+
+
+def test_payment_choice(client, auth, menu):
+    assert order_margherita(client, auth, menu, payment_method="CASH").json()["payment_method"] == "CASH"
+    assert order_margherita(client, auth, menu, payment_method="REAL_CARD").status_code == 422
+
+
+def test_address_is_saved_only_when_asked(client, auth, menu):
+    order_margherita(client, auth, menu)
+    assert client.get("/api/auth/me", headers=auth).json()["address"] == ""
+    order_margherita(client, auth, menu, save_address=True)
+    assert client.get("/api/auth/me", headers=auth).json()["address"] == ADDRESS["address"]
+
+
+def test_profile_update(client, auth):
+    response = client.put("/api/auth/me", json={"name": " New Name ", "address": "5 Lake View"}, headers=auth)
+
+    assert (response.json()["name"], response.json()["address"]) == ("New Name", "5 Lake View")
+    assert client.put("/api/auth/me", json={"name": " ", "address": ""}, headers=auth).status_code == 422
+    assert client.put("/api/auth/me", json={"name": "X", "address": ""}).status_code == 401
+
+
+def test_cancel_only_while_placed(client, auth, menu):
+    first = order_margherita(client, auth, menu).json()["id"]
+    assert client.post(f"/api/orders/{first}/cancel", headers=auth).json()["status"] == "Cancelled"
+    assert client.post(f"/api/orders/{first}/cancel", headers=auth).status_code == 409
+
+    second = order_margherita(client, auth, menu).json()["id"]
+    with SessionLocal() as db:
+        db.execute(update(Order).where(Order.id == second).values(created_at=Order.created_at - timedelta(minutes=2)))
+        db.commit()
+    assert client.post(f"/api/orders/{second}/cancel", headers=auth).status_code == 409
+
+
+def test_reorder_replaces_cart_at_todays_price(client, auth, menu):
+    order_id = order_margherita(client, auth, menu).json()["id"]
+    put(client, auth, menu["Paneer Tikka"], 1)
+    with SessionLocal() as db:
+        db.execute(update(MenuItem).where(MenuItem.id == menu["Margherita"]).values(price_paise=25000))
+        db.commit()
+
+    cart = client.post(f"/api/orders/{order_id}/reorder", headers=auth).json()
+
+    assert [(line["name"], line["quantity"]) for line in cart["items"]] == [("Margherita", 2)]
+    assert cart["item_total_paise"] == 50000
+
+
+def test_cannot_cancel_or_reorder_someone_elses_order(client, auth, menu):
+    order_id = order_margherita(client, auth, menu).json()["id"]
+    token = client.post(
+        "/api/auth/signup", json={"name": "Meena", "email": "meena@example.com", "password": "test-password-2"}
+    ).json()["token"]
+    other = {"Authorization": f"Bearer {token}"}
+
+    assert client.post(f"/api/orders/{order_id}/cancel", headers=other).status_code == 404
+    assert client.post(f"/api/orders/{order_id}/reorder", headers=other).status_code == 404

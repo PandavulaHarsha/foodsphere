@@ -1,11 +1,27 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import type { Restaurant } from '../types'
+import { rupees, type Restaurant } from '../types'
 import { useLoad } from '../useLoad'
 
+const SORTS: Record<string, { label: string; compare: (a: Restaurant, b: Restaurant) => number }> = {
+  recommended: { label: 'Recommended', compare: (a, b) => a.id - b.id },
+  rating: { label: 'Rating', compare: (a, b) => b.rating - a.rating },
+  time: { label: 'Delivery time', compare: (a, b) => a.delivery_minutes - b.delivery_minutes },
+  price: { label: 'Price: low to high', compare: (a, b) => a.starting_price_paise - b.starting_price_paise },
+}
+
 export function Restaurants() {
+  const [category, setCategory] = useState('')
+  const [sort, setSort] = useState('recommended')
   const [search, setSearch] = useState('')
   const { data, error } = useLoad<Restaurant[]>(`/restaurants?q=${encodeURIComponent(search.trim())}`)
+
+  const categories = [...new Set(data?.map((restaurant) => restaurant.category))]
+  // A search can remove the chosen category from the results; then show all of them.
+  const chosen = categories.includes(category) ? category : ''
+  const shown = data
+    ?.filter((restaurant) => !chosen || restaurant.category === chosen)
+    .sort(SORTS[sort].compare)
 
   return (
     <>
@@ -19,18 +35,37 @@ export function Restaurants() {
         maxLength={50}
         onChange={(event) => setSearch(event.target.value)}
       />
+      <div className="filters">
+        <div className="chips" role="group" aria-label="Category">
+          {['', ...categories].map((name) => (
+            <button key={name} className="chip" aria-pressed={chosen === name} onClick={() => setCategory(name)}>
+              {name || 'All'}
+            </button>
+          ))}
+        </div>
+        <label className="sort">
+          Sort by
+          <select value={sort} onChange={(event) => setSort(event.target.value)}>
+            {Object.entries(SORTS).map(([key, option]) => (
+              <option key={key} value={key}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
       {error && <p className="down">{error}</p>}
       {!data && !error && <p>Loading...</p>}
       {data?.length === 0 && <p>Nothing matches “{search.trim()}”.</p>}
       <div className="grid">
-        {data?.map((restaurant) => (
+        {shown?.map((restaurant) => (
           <Link key={restaurant.id} to={`/restaurants/${restaurant.id}`} className="card">
             <img src={restaurant.image_url} alt="" />
             <div>
               <h2>{restaurant.name}</h2>
               <p className="note">{restaurant.description}</p>
               <p>
-                <span className="rating">★ {restaurant.rating.toFixed(1)}</span> · {restaurant.delivery_minutes} min
+                <span className="rating">★ {restaurant.rating.toFixed(1)}</span> · {restaurant.delivery_minutes} min · from {rupees(restaurant.starting_price_paise)}
               </p>
               {restaurant.matching_dishes.length > 0 && (
                 <p className="note">Serves: {restaurant.matching_dishes.join(', ')}</p>

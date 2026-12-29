@@ -1,18 +1,62 @@
-import { useLocation } from 'react-router-dom'
-import { rupees, type Order } from '../types'
+import { useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { api, ApiError } from '../api'
+import { useCart } from '../cart-context'
+import { PAYMENTS, rupees, type Order } from '../types'
 import { useLoad } from '../useLoad'
 
 const STEPS = ['Placed', 'Preparing', 'Out for delivery', 'Delivered']
 
 export function Orders() {
-  const { data, error } = useLoad<Order[]>('/orders', 10000)
+  const { data, error, refresh } = useLoad<Order[]>('/orders', 10000)
+  const { cart, reload } = useCart()
+  const navigate = useNavigate()
   const justPlaced = useLocation().state?.placed
+  // The button that was pressed once and is waiting for a second press.
+  const [confirming, setConfirming] = useState('')
+  const [problem, setProblem] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const run = async (action: () => Promise<void>) => {
+    setBusy(true)
+    setProblem('')
+    try {
+      await action()
+    } catch (failure) {
+      setProblem((failure as ApiError).message)
+      refresh()
+    }
+    setConfirming('')
+    setBusy(false)
+  }
+
+  const cancel = (id: number) => {
+    if (confirming !== `cancel-${id}`) return setConfirming(`cancel-${id}`)
+    run(async () => {
+      await api(`/orders/${id}/cancel`, {})
+      refresh()
+    })
+  }
+
+  const reorder = (id: number) => {
+    // Reordering empties the cart, so ask first if it holds anything.
+    if (cart?.items.length && confirming !== `reorder-${id}`) return setConfirming(`reorder-${id}`)
+    run(async () => {
+      await api(`/orders/${id}/reorder`, {})
+      await reload()
+      navigate('/cart')
+    })
+  }
 
   return (
     <div className="narrow">
       <h1>My orders</h1>
-      {justPlaced && <p className="ok">Order placed. The status below updates on its own.</p>}
-      {error && <p className="down">{error}</p>}
+      {justPlaced && data?.[0]?.status !== 'Cancelled' && <p className="ok">Order placed. The status below updates on its own.</p>}
+      {(problem || error) && (
+        <p className="down" role="alert">
+          {problem || error}
+        </p>
+      )}
       {!data && !error && <p>Loading...</p>}
       {data?.length === 0 && <p>You have no orders yet.</p>}
       {data?.map((order) => (
@@ -22,15 +66,20 @@ export function Orders() {
             <strong>{rupees(order.total_paise)}</strong>
           </div>
           <p className="note">
-            Order {order.id} · {new Date(order.created_at).toLocaleString('en-IN')} · Demo payment
+            Order {order.id} · {new Date(order.created_at).toLocaleString('en-IN')} ·{' '}
+            {PAYMENTS[order.payment_method] ?? 'Demo payment'}
           </p>
-          <ol className="steps" aria-label={`Status: ${order.status}`}>
-            {STEPS.map((step, index) => (
-              <li key={step} className={index <= STEPS.indexOf(order.status) ? 'done' : ''}>
-                {step}
-              </li>
-            ))}
-          </ol>
+          {order.status === 'Cancelled' ? (
+            <p className="down">Cancelled</p>
+          ) : (
+            <ol className="steps" aria-label={`Status: ${order.status}`}>
+              {STEPS.map((step, index) => (
+                <li key={step} className={index <= STEPS.indexOf(order.status) ? 'done' : ''}>
+                  {step}
+                </li>
+              ))}
+            </ol>
+          )}
           <ul className="summary">
             {order.items.map((item) => (
               <li key={item.name}>
@@ -39,6 +88,16 @@ export function Orders() {
             ))}
           </ul>
           <p className="note">Deliver to: {order.address}</p>
+          <div className="row">
+            <button disabled={busy} onClick={() => reorder(order.id)}>
+              {confirming === `reorder-${order.id}` ? 'Replace my cart?' : 'Reorder'}
+            </button>
+            {order.status === 'Placed' && (
+              <button className="link" disabled={busy} onClick={() => cancel(order.id)}>
+                {confirming === `cancel-${order.id}` ? 'Yes, cancel this order' : 'Cancel order'}
+              </button>
+            )}
+          </div>
         </article>
       ))}
     </div>

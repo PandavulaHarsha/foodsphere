@@ -1,15 +1,15 @@
-"""Checkout with a dummy payment, and past orders."""
+"""Checkout with a dummy payment, past orders, cancel and reorder."""
 from datetime import datetime, timedelta, timezone
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, StringConstraints
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from .cart import build_cart, cart_rows, lock_user
+from .cart import CartOut, build_cart, cart_rows, lock_user
 from .database import get_db
-from .models import CartItem, Order, OrderItem, Restaurant, User
+from .models import CartItem, MenuItem, Order, OrderItem, Restaurant, User
 from .security import current_user
 
 router = APIRouter(prefix="/api/orders")
@@ -27,8 +27,14 @@ def status_for(age: timedelta) -> str:
     return next((name for after, name in STATUS_AFTER if age >= after), "Placed")
 
 
+def current_status(order: Order, now: datetime) -> str:
+    return "Cancelled" if order.status == "CANCELLED" else status_for(now - order.created_at)
+
+
 class Checkout(BaseModel):
     address: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=500)]
+    payment_method: Literal["DEMO_UPI", "DEMO_CARD", "CASH"] = "DEMO_UPI"
+    save_address: bool = False
 
 
 class OrderLine(BaseModel):
@@ -41,6 +47,9 @@ class OrderOut(BaseModel):
     id: int
     restaurant_name: str
     status: str
+    item_total_paise: int
+    delivery_fee_paise: int
+    tax_paise: int
     total_paise: int
     address: str
     payment_method: str
@@ -53,7 +62,10 @@ def order_out(db: Session, order: Order, now: datetime) -> OrderOut:
     return OrderOut(
         id=order.id,
         restaurant_name=db.get(Restaurant, order.restaurant_id).name,
-        status=status_for(now - order.created_at),
+        status=current_status(order, now),
+        item_total_paise=order.item_total_paise,
+        delivery_fee_paise=order.delivery_fee_paise,
+        tax_paise=order.tax_paise,
         total_paise=order.total_paise,
         address=order.address,
         payment_method=order.payment_method,
@@ -78,10 +90,13 @@ def place_order(data: Checkout, user: User = Depends(current_user), db: Session 
     order = Order(
         user_id=user.id,
         restaurant_id=cart.restaurant_id,
+        item_total_paise=cart.item_total_paise,
+        delivery_fee_paise=cart.delivery_fee_paise,
+        tax_paise=cart.tax_paise,
         total_paise=cart.total_paise,
         status="PLACED",
         address=data.address,
-        payment_method="DUMMY",
+        payment_method=data.payment_method,
     )
     db.add(order)
     db.flush()
@@ -96,6 +111,8 @@ def place_order(data: Checkout, user: User = Depends(current_user), db: Session 
             )
         )
     db.execute(delete(CartItem).where(CartItem.user_id == user.id))
+    if data.save_address:
+        user.address = data.address
     db.commit()
     return order_out(db, order, database_time(db))
 
@@ -105,3 +122,43 @@ def my_orders(user: User = Depends(current_user), db: Session = Depends(get_db))
     now = database_time(db)
     orders = db.scalars(select(Order).where(Order.user_id == user.id).order_by(Order.id.desc()))
     return [order_out(db, order, now) for order in orders]
+
+
+def own_order(db: Session, user: User, order_id: int) -> Order:
+    order = db.get(Order, order_id)
+    # Someone else's order looks the same as a missing one.
+    if order is None or order.user_id != user.id:
+        raise HTTPException(404, "Order not found")
+    return order
+
+
+@router.post("/{order_id}/cancel", response_model=OrderOut)
+def cancel_order(order_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    lock_user(db, user)
+    order = own_order(db, user, order_id)
+    now = database_time(db)
+    if current_status(order, now) != "Placed":
+        raise HTTPException(409, "This order can no longer be cancelled")
+    order.status = "CANCELLED"
+    db.commit()
+    return order_out(db, order, now)
+
+
+@router.post("/{order_id}/reorder", response_model=CartOut)
+def reorder(order_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Replaces the cart with the dishes of an earlier order, at today's prices."""
+    lock_user(db, user)
+    order = own_order(db, user, order_id)
+    lines = db.execute(
+        select(OrderItem, MenuItem)
+        .join(MenuItem, MenuItem.id == OrderItem.menu_item_id)
+        .where(OrderItem.order_id == order.id, MenuItem.is_available)
+        .order_by(OrderItem.id)
+    ).all()
+    if not lines:
+        raise HTTPException(409, "None of these dishes are available right now")
+    db.execute(delete(CartItem).where(CartItem.user_id == user.id))
+    for line, item in lines:
+        db.add(CartItem(user_id=user.id, menu_item_id=item.id, quantity=line.quantity))
+    db.commit()
+    return build_cart(db, user)

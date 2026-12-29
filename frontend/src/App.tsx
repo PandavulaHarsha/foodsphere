@@ -6,6 +6,7 @@ import { CartPage } from './pages/CartPage'
 import { Checkout } from './pages/Checkout'
 import { Menu } from './pages/Menu'
 import { Orders } from './pages/Orders'
+import { Profile } from './pages/Profile'
 import { Restaurants } from './pages/Restaurants'
 import { Status } from './pages/Status'
 import './App.css'
@@ -26,6 +27,7 @@ function App() {
                   <Route path="/cart" element={<CartPage />} />
                   <Route path="/checkout" element={<Checkout />} />
                   <Route path="/orders" element={<Orders />} />
+                  <Route path="/profile" element={<Profile />} />
                 </Route>
                 <Route path="/login" element={<AuthForm key="login" mode="login" />} />
                 <Route path="/signup" element={<AuthForm key="signup" mode="signup" />} />

@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useCart } from '../cart-context'
+import { Bill } from '../components/Bill'
 import { QuantityButtons } from '../components/QuantityButtons'
 import { rupees } from '../types'
 
@@ -35,10 +36,7 @@ export function CartPage() {
           </li>
         ))}
       </ul>
-      <p className="row total">
-        <span>Total</span>
-        <strong>{rupees(cart.total_paise)}</strong>
-      </p>
+      <Bill {...cart} />
       <Link to="/checkout" className="button">
         Go to checkout
       </Link>

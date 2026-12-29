@@ -1,11 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
-import { api, ApiError } from '../api'
+import { api, ApiError, type User } from '../api'
+import { useAuth } from '../auth-context'
 import { useCart } from '../cart-context'
-import { rupees, type Order } from '../types'
+import { Bill } from '../components/Bill'
+import { PAYMENTS, rupees, type Order } from '../types'
 
 export function Checkout() {
   const { cart, reload } = useCart()
+  const { user, updateUser } = useAuth()
   const navigate = useNavigate()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -16,11 +19,18 @@ export function Checkout() {
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const address = new FormData(event.currentTarget).get('address')
+    const form = new FormData(event.currentTarget)
     setError('')
     setBusy(true)
     try {
-      await api<Order>('/orders', { address })
+      await api<Order>('/orders', {
+        address: form.get('address'),
+        payment_method: form.get('payment'),
+        save_address: form.get('save') === 'on',
+      })
+      api<User>('/auth/me')
+        .then(updateUser)
+        .catch(() => {})
       navigate('/orders', { state: { placed: true } })
       await reload()
     } catch (problem) {
@@ -43,22 +53,32 @@ export function Checkout() {
           </li>
         ))}
       </ul>
-      <p className="row total">
-        <span>Total</span>
-        <strong>{rupees(cart.total_paise)}</strong>
-      </p>
+      <Bill {...cart} />
       <form onSubmit={submit}>
         <label>
           Delivery address
-          <textarea name="address" rows={3} required minLength={10} maxLength={500} />
+          <textarea name="address" rows={3} required minLength={10} maxLength={500} defaultValue={user?.address} />
         </label>
+        <label className="check">
+          <input type="checkbox" name="save" defaultChecked />
+          Save this address for next time
+        </label>
+        <fieldset>
+          <legend>Payment (demo)</legend>
+          {Object.entries(PAYMENTS).map(([value, label], index) => (
+            <label key={value} className="check">
+              <input type="radio" name="payment" value={value} defaultChecked={index === 0} />
+              {label}
+            </label>
+          ))}
+        </fieldset>
         <p className="note">This is a demo. No card details are needed and no money is taken.</p>
         {error && (
           <p className="down" role="alert">
             {error}
           </p>
         )}
-        <button disabled={busy}>{busy ? 'Placing order...' : `Demo payment: ${rupees(cart.total_paise)}`}</button>
+        <button disabled={busy}>{busy ? 'Placing order...' : `Place demo order: ${rupees(cart.total_paise)}`}</button>
       </form>
     </div>
   )

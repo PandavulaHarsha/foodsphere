@@ -14,6 +14,7 @@ class User(Base):
     name: Mapped[str] = mapped_column(String(100))
     email: Mapped[str] = mapped_column(String(255), unique=True)
     password_hash: Mapped[str] = mapped_column(String(255))
+    address: Mapped[str] = mapped_column(String(500), server_default="")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
@@ -23,6 +24,7 @@ class Restaurant(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(100))
     description: Mapped[str] = mapped_column(String(500))
+    category: Mapped[str] = mapped_column(String(50), server_default="")
     image_url: Mapped[str] = mapped_column(String(500))
     rating: Mapped[float]
     delivery_minutes: Mapped[int]
@@ -56,6 +58,9 @@ class Order(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     restaurant_id: Mapped[int] = mapped_column(ForeignKey("restaurants.id"))
+    item_total_paise: Mapped[int] = mapped_column(server_default="0")
+    delivery_fee_paise: Mapped[int] = mapped_column(server_default="0")
+    tax_paise: Mapped[int] = mapped_column(server_default="0")
     total_paise: Mapped[int]
     status: Mapped[str] = mapped_column(String(30))
     address: Mapped[str] = mapped_column(String(500))

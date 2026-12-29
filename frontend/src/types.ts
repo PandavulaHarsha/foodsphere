@@ -2,6 +2,8 @@ export type Restaurant = {
   id: number
   name: string
   description: string
+  category: string
+  starting_price_paise: number
   image_url: string
   rating: number
   delivery_minutes: number
@@ -32,6 +34,9 @@ export type Cart = {
   restaurant_id: number | null
   restaurant_name: string | null
   items: CartLine[]
+  item_total_paise: number
+  delivery_fee_paise: number
+  tax_paise: number
   total_paise: number
 }
 
@@ -39,6 +44,9 @@ export type Order = {
   id: number
   restaurant_name: string
   status: string
+  item_total_paise: number
+  delivery_fee_paise: number
+  tax_paise: number
   total_paise: number
   address: string
   payment_method: string
@@ -48,3 +56,9 @@ export type Order = {
 
 export const rupees = (paise: number) =>
   `₹${(paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
+
+export const PAYMENTS: Record<string, string> = {
+  DEMO_UPI: 'Demo UPI',
+  DEMO_CARD: 'Demo card',
+  CASH: 'Cash on delivery',
+}
