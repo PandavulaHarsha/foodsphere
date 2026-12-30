@@ -907,3 +907,8 @@ ol.steps {
   font-size: 1.6rem;
   letter-spacing: 0.3em;
 }
+
+button.applied:disabled {
+  opacity: 1;
+  background: var(--good);
+}

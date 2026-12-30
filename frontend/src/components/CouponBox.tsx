@@ -7,6 +7,9 @@ export function CouponBox() {
   const [code, setCode] = useState(coupon)
   const toast = useToast()
 
+  // True while the box still shows the code that is in use.
+  const applied = !!cart?.coupon_code && code.trim().toUpperCase() === cart.coupon_code
+
   const submit = (event: FormEvent) => {
     event.preventDefault()
     applyCoupon(code.trim().toUpperCase())
@@ -22,7 +25,9 @@ export function CouponBox() {
           maxLength={20}
           onChange={(event) => setCode(event.target.value)}
         />
-        <button disabled={!code.trim()}>Apply</button>
+        <button className={applied ? 'applied' : ''} disabled={applied || !code.trim()}>
+          {applied ? '✓ Applied' : 'Apply'}
+        </button>
       </form>
       {cart?.coupon_error && (
         <p className="down" role="alert">
