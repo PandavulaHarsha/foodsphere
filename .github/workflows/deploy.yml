@@ -1,0 +1,79 @@
+name: Deploy
+
+# Every push to main deploys FoodSphere to https://harsha.teric.services.
+# It can also be run by hand: Actions tab -> "Deploy" -> Run workflow (branch: main).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+# One deploy at a time; a newer commit waits for the running deploy instead of racing it.
+concurrency:
+  group: foodsphere-deploy
+  cancel-in-progress: false
+
+env:
+  HOST: ec2-13-200-45-38.ap-south-1.compute.amazonaws.com
+  # The server's SSH host key, so the runner only ever talks to this server.
+  HOST_KEY: ec2-13-200-45-38.ap-south-1.compute.amazonaws.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIirip33pJ6jOFv3o6OFGTpWw40khest8YILoqMGUvA9
+
+jobs:
+  # A commit that doesn't build never reaches the server.
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build the frontend
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the backend and check it compiles
+        working-directory: backend
+        run: |
+          pip install -r requirements.txt
+          python -m compileall -q app
+
+  deploy:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: https://harsha.teric.services
+    steps:
+      # The server moves its clone (~/foodsphere) to this exact commit, backs up the database, rebuilds the containers
+      # and checks the backend and database answer. FOODSPHERE_DEPLOY_KEY can only run that script on the server
+      # (forced command in authorized_keys), nothing else.
+      - name: Deploy ${{ github.sha }}
+        env:
+          DEPLOY_KEY: ${{ secrets.FOODSPHERE_DEPLOY_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          echo "$HOST_KEY" > ~/.ssh/known_hosts
+          echo "$DEPLOY_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes ubuntu@"$HOST" deploy "$GITHUB_SHA"
+
+      - name: Check the public address
+        run: |
+          body=$(curl -s -m 20 https://harsha.teric.services/api/health)
+          echo "https://harsha.teric.services/api/health -> $body"
+          echo "$body" | grep -q '"database":"ok"'
