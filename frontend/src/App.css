@@ -1179,3 +1179,8 @@ button.switch:hover:not(:disabled) {
     display: none;
   }
 }
+
+button.sound-off {
+  padding: 6px 12px;
+  background: #c0262d;
+}
