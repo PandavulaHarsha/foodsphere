@@ -150,6 +150,21 @@ def login(data: LoginRequest, db: Session = Depends(get_db)):
     return token_response(user)
 
 
+class PasswordChange(BaseModel):
+    current_password: str = Field(max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+@router.put("/password", status_code=204)
+def change_password(data: PasswordChange, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    limiter.check(user.email)
+    if not verify_password(data.current_password, user.password_hash):
+        limiter.record_failure(user.email)
+        raise HTTPException(409, "Your current password is not right")
+    user.password_hash = hash_password(data.new_password)
+    db.commit()
+
+
 @router.get("/me", response_model=UserOut)
 def me(user: User = Depends(current_user)):
     return user_out(user)

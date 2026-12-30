@@ -7,6 +7,10 @@ from sqlalchemy.orm import Mapped, mapped_column
 from .database import Base
 
 
+# Orders that never happened: they are left out of totals and do not use up a coupon.
+NOT_COUNTED = ["CANCELLED", "REJECTED", "EXPIRED"]
+
+
 class User(Base):
     __tablename__ = "users"
 
@@ -24,6 +28,7 @@ class User(Base):
     status: Mapped[str] = mapped_column(String(20), server_default="approved")
     # A delivery partner switches this off when not working.
     is_online: Mapped[bool] = mapped_column(default=True, server_default="true")
+    vehicle_number: Mapped[str] = mapped_column(String(20), server_default="")
 
 
 class Restaurant(Base):
@@ -176,3 +181,12 @@ class Address(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     label: Mapped[str] = mapped_column(String(20))
     address: Mapped[str] = mapped_column(String(500))
+
+
+class DriverSkip(Base):
+    """An order a delivery partner chose not to take. Others still see it."""
+
+    __tablename__ = "driver_skips"
+
+    driver_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"), primary_key=True)

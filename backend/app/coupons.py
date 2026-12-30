@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .database import get_db
-from .models import Coupon, Order, User
+from .models import NOT_COUNTED, Coupon, Order, User
 
 router = APIRouter(prefix="/api/coupons")
 
@@ -37,7 +37,7 @@ def is_current(coupon: Coupon) -> bool:
 
 def used_orders(user_id: int):
     """Orders that count as using something up. Cancelled and rejected ones do not."""
-    return select(Order.id).where(Order.user_id == user_id, Order.status.not_in(["CANCELLED", "REJECTED"]))
+    return select(Order.id).where(Order.user_id == user_id, Order.status.not_in(NOT_COUNTED))
 
 
 def apply_coupon(db: Session, user: User, code: str, item_total: int) -> tuple[int, str]:

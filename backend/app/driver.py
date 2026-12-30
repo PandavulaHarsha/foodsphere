@@ -1,16 +1,16 @@
 """What a delivery partner does: take a ready order, collect it and hand it over."""
 from datetime import timezone
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import false, func, select, true
 from sqlalchemy.orm import Session
 
 from . import limiter
 from .coupons import INDIA, today
 from .database import get_db
-from .models import Order, OrderEvent, Restaurant, User
+from .models import DriverSkip, Order, OrderEvent, Restaurant, User
 from .orders import OrderOut, order_out, set_status
 from .paging import paginate
 from .security import current_driver
@@ -37,6 +37,9 @@ class Earnings(BaseModel):
 
 class DriverProfile(BaseModel):
     name: str
+    email: str
+    phone: str
+    vehicle_number: str
     status: str
     is_online: bool
     rating: float | None
@@ -64,12 +67,28 @@ def me(user: User = Depends(current_driver), db: Session = Depends(get_db)):
     stars = [o.driver_stars for o, _ in rows if o.driver_stars]
     return DriverProfile(
         name=user.name,
+        email=user.email,
+        phone=user.phone,
+        vehicle_number=user.vehicle_number,
         status=user.status,
         is_online=user.is_online,
         rating=round(sum(stars) / len(stars), 1) if stars else None,
         today=earnings(done_today),
         total=earnings([o for o, _ in rows]),
     )
+
+
+class Details(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+    phone: Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^[0-9]{10}$")]
+    vehicle_number: Annotated[str, StringConstraints(strip_whitespace=True, to_upper=True, max_length=20)] = ""
+
+
+@router.put("/me", response_model=DriverProfile)
+def change_details(data: Details, user: User = Depends(current_driver), db: Session = Depends(get_db)):
+    user.name, user.phone, user.vehicle_number = data.name, data.phone, data.vehicle_number
+    db.commit()
+    return me(user, db)
 
 
 class Online(BaseModel):
@@ -119,8 +138,10 @@ def orders(
     user: User = Depends(approved_driver),
     db: Session = Depends(get_db),
 ):
+    skipped = select(DriverSkip.order_id).where(DriverSkip.driver_id == user.id)
     tabs = {
-        "available": [Order.status == "READY", Order.driver_id.is_(None), true() if user.is_online else false()],
+        "available": [Order.status == "READY", Order.driver_id.is_(None),
+                      Order.id.not_in(skipped), true() if user.is_online else false()],
         "mine": [Order.status.in_(["READY", "OUT"]), Order.driver_id == user.id],
         "done": [Order.status == "DELIVERED", Order.driver_id == user.id],
     }
@@ -160,6 +181,16 @@ def claim(order_id: int, user: User = Depends(approved_driver), db: Session = De
     order.driver_id = user.id
     db.commit()
     return driver_order(db, order)
+
+
+@router.post("/orders/{order_id}/skip", status_code=204)
+def skip(order_id: int, user: User = Depends(approved_driver), db: Session = Depends(get_db)):
+    order = locked_order(db, order_id)
+    if order.status != "READY" or order.driver_id is not None:
+        raise HTTPException(409, "This order is no longer available")
+    if db.get(DriverSkip, (user.id, order.id)) is None:
+        db.add(DriverSkip(driver_id=user.id, order_id=order.id))
+    db.commit()
 
 
 @router.post("/orders/{order_id}/pickup", response_model=DriverOrder)

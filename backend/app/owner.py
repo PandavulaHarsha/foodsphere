@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from .catalog import MenuItemOut
 from .database import get_db
 from .models import MenuItem, Order, Restaurant, User
-from .orders import OrderOut, order_out, set_status
+from .orders import OrderOut, expire_unanswered, order_out, set_status
 from .paging import paginate
 from .photos import NO_PHOTO, replace_photo
 from .sales import Sales, sales
@@ -20,7 +20,7 @@ router = APIRouter(prefix="/api/owner")
 TABS = {
     "new": ["PLACED"],
     "active": ["ACCEPTED", "READY", "OUT"],
-    "past": ["DELIVERED", "CANCELLED", "REJECTED"],
+    "past": ["DELIVERED", "CANCELLED", "REJECTED", "EXPIRED"],
 }
 # action: (status the order must have, status it gets)
 ACTIONS = {
@@ -103,6 +103,7 @@ def orders(
     user: User = Depends(current_owner),
     db: Session = Depends(get_db),
 ):
+    expire_unanswered(db)
     restaurant = own_restaurant(db, user)
     mine = Order.restaurant_id == restaurant.id
     per_status = dict(db.execute(select(Order.status, func.count()).where(mine).group_by(Order.status)).all())
@@ -137,6 +138,7 @@ def change_order(
     user: User = Depends(current_owner),
     db: Session = Depends(get_db),
 ):
+    expire_unanswered(db)
     restaurant = own_restaurant(db, user)
     order = db.get(Order, order_id, with_for_update=True)
     if order is None or order.restaurant_id != restaurant.id:

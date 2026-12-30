@@ -1255,3 +1255,7 @@ summary {
     box-shadow: none;
   }
 }
+
+button.skip {
+  margin-left: 16px;
+}

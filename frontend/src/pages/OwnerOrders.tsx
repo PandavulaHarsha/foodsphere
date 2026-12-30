@@ -2,6 +2,7 @@ import { Loading } from '../components/Loading'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../api'
+import { Countdown } from '../components/Countdown'
 import { EmptyState } from '../components/EmptyState'
 import { OpenSwitch } from '../components/OpenSwitch'
 import { Pagination } from '../components/Pagination'
@@ -115,6 +116,7 @@ export function OwnerOrders() {
                 : 'Waiting for a delivery partner to take it'}
             </p>
           )}
+          {order.status === 'Placed' && <Countdown since={order.created_at} />}
           {NEXT[order.status] && (
             <div className="row">
               <button disabled={busy} onClick={() => act(order, NEXT[order.status].action)}>

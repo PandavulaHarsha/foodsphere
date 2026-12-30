@@ -11,6 +11,7 @@ const STEPS = [
 const STOPPED: Record<string, { icon: string; text: string }> = {
   Cancelled: { icon: '✖️', text: 'Cancelled' },
   Rejected: { icon: '✖️', text: 'The restaurant could not take this order' },
+  'Not answered': { icon: '⌛', text: "The restaurant didn't respond, so the order was cancelled" },
 }
 
 const time = (at?: string) =>

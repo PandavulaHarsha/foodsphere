@@ -79,3 +79,8 @@ Restaurants are no longer pre-filled, so do cases 48 to 50 first.
 | 65 | Keep the restaurant page open (click it once) and place an order as a customer | A sound and "New order received" within a few seconds | |
 | 66 | Open My orders during a delivery | The timeline shows each step reached, with its time | |
 | 67 | Open the site on a phone | The menu is at the bottom and nothing scrolls sideways | |
+| 78 | Place an order and do not answer it as the restaurant for 5 minutes | It is cancelled, the bell stops, and the customer sees "didn't respond" | |
+| 79 | As a delivery partner press "Skip" on an order | It leaves your list; another partner still sees it | |
+| 80 | Leave a ready order untaken | The bell stops after about a minute; after 10 minutes the admin sees a warning | |
+| 81 | As a delivery partner, edit name, phone and vehicle number in Profile | The new details are saved and shown to customers | |
+| 82 | Change the password with a wrong current password, then the right one | Refused, then changed | |

@@ -125,6 +125,11 @@ export function AdminRestaurants() {
           <Link to="/admin/drivers">Delivery partners waiting for approval: {totals.data.drivers.pending}</Link>
         </p>
       )}
+      {!!totals.data?.stuck_orders.length && (
+        <p className="notice rejected" role="alert">
+          No delivery partner has taken order {totals.data.stuck_orders.join(', ')} for over 10 minutes.
+        </p>
+      )}
       {totals.data && (
         <div className="stats">
           <p>

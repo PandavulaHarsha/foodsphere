@@ -91,6 +91,7 @@ export type AdminSummary = {
   customers: number
   drivers: Record<'pending' | 'approved' | 'rejected', number>
   orders: number
+  stuck_orders: number[]
   order_value_paise: number
 }
 
@@ -148,6 +149,9 @@ export type Earnings = { deliveries: number; earned_paise: number; cash_paise: n
 
 export type DriverProfile = {
   name: string
+  email: string
+  phone: string
+  vehicle_number: string
   status: string
   is_online: boolean
   rating: number | null

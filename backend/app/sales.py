@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .coupons import INDIA, today
-from .models import Order, OrderItem
+from .models import NOT_COUNTED, Order, OrderItem
 
 
 class Day(BaseModel):
@@ -27,7 +27,7 @@ class Sales(BaseModel):
 
 def sales(db: Session, restaurant_id: int | None = None) -> Sales:
     """For one restaurant, or for all of them. Cancelled and rejected orders are left out."""
-    rules = [Order.status.not_in(["CANCELLED", "REJECTED"])]
+    rules = [Order.status.not_in(NOT_COUNTED)]
     if restaurant_id is not None:
         rules.append(Order.restaurant_id == restaurant_id)
     days = {today() - timedelta(days=back): [0, 0] for back in range(6, -1, -1)}

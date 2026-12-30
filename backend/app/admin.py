@@ -1,5 +1,5 @@
 """What the admin does: approve restaurants, manage coupons, and watch orders."""
-from datetime import date
+from datetime import date, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -10,8 +10,8 @@ from sqlalchemy.orm import Session
 from .coupons import today
 from .database import get_db
 from .make_user import make_user
-from .models import Coupon, MenuItem, Order, Restaurant, User
-from .orders import OrderOut, order_out, set_status
+from .models import NOT_COUNTED, Coupon, MenuItem, Order, OrderEvent, Restaurant, User
+from .orders import OrderOut, expire_unanswered, order_out, set_status
 from .paging import paginate
 from .sales import Sales, sales
 from .security import current_admin
@@ -20,12 +20,15 @@ from .security import current_admin
 router = APIRouter(prefix="/api/admin", dependencies=[Depends(current_admin)])
 
 Status = Literal["pending", "approved", "rejected"]
+NO_PARTNER_WARNING = timedelta(minutes=10)
 
 
 class Summary(BaseModel):
     restaurants: dict[str, int]
     customers: int
     drivers: dict[str, int]
+    # Cooked food that no delivery partner has taken for a while.
+    stuck_orders: list[int]
     orders: int
     # Cancelled and rejected orders are left out.
     order_value_paise: int
@@ -33,19 +36,26 @@ class Summary(BaseModel):
 
 @router.get("/summary", response_model=Summary)
 def summary(db: Session = Depends(get_db)):
+    expire_unanswered(db)
+    stuck = select(Order.id).join(OrderEvent, (OrderEvent.order_id == Order.id) & (OrderEvent.status == "READY")).where(
+        Order.status == "READY",
+        Order.driver_id.is_(None),
+        OrderEvent.created_at < func.localtimestamp() - NO_PARTNER_WARNING,
+    )
     per_status = dict(db.execute(select(Restaurant.status, func.count()).group_by(Restaurant.status)).all())
     drivers = dict(
         db.execute(select(User.status, func.count()).where(User.role == "driver").group_by(User.status)).all()
     )
     orders, value = db.execute(
         select(func.count(), func.coalesce(func.sum(Order.total_paise), 0)).where(
-            Order.status.not_in(["CANCELLED", "REJECTED"])
+            Order.status.not_in(NOT_COUNTED)
         )
     ).one()
     return Summary(
         restaurants={name: per_status.get(name, 0) for name in ["pending", "approved", "rejected"]},
         customers=db.scalar(select(func.count()).where(User.role == "customer")),
         drivers={name: drivers.get(name, 0) for name in ["pending", "approved", "rejected"]},
+        stuck_orders=sorted(set(db.scalars(stuck))),
         orders=orders,
         order_value_paise=value,
     )
@@ -194,7 +204,7 @@ def coupon_out(db: Session, coupon: Coupon) -> CouponOut:
     result = CouponOut.model_validate(coupon, from_attributes=True)
     result.used, result.discount_given_paise = db.execute(
         select(func.count(), func.coalesce(func.sum(Order.discount_paise), 0)).where(
-            Order.coupon_code == coupon.code, Order.status.not_in(["CANCELLED", "REJECTED"])
+            Order.coupon_code == coupon.code, Order.status.not_in(NOT_COUNTED)
         )
     ).one()
     return result
@@ -263,6 +273,7 @@ def orders(
     page_size: int = Query(10, ge=1, le=50),
     db: Session = Depends(get_db),
 ):
+    expire_unanswered(db)
     rows, total, pages = paginate(db, select(Order).order_by(Order.id.desc()), page, page_size)
     items = [
         AdminOrder(**order_out(db, order).model_dump(), customer_name=db.get(User, order.user_id).name)

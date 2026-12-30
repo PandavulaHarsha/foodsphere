@@ -1,5 +1,5 @@
 import { Loading } from '../components/Loading'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../api'
 import { EmptyState } from '../components/EmptyState'
@@ -70,6 +70,11 @@ function Job({ order, onChange }: { order: DriverOrder; onChange: () => void }) 
           Take this order
         </button>
       )}
+      {!order.driver_name && order.status === 'Ready for pickup' && (
+        <button className="link skip" disabled={busy} onClick={() => act('skip', {}, 'Skipped. Others can still take it.')}>
+          Skip
+        </button>
+      )}
       {order.driver_name && order.status === 'Ready for pickup' && (
         <button disabled={busy} onClick={() => act('pickup', {}, 'On the way to the customer')}>
           I have picked up the food
@@ -125,10 +130,34 @@ function Jobs() {
   )
 }
 
+const RING_FOR_MS = 60_000
+
+// How many of these orders appeared within the last minute. Older ones no longer ring.
+function useFreshCount(orders: DriverOrder[]) {
+  const seen = useRef(new Map<number, number>())
+  const [fresh, setFresh] = useState(0)
+  const ids = orders.map((order) => order.id).join(',')
+
+  useEffect(() => {
+    const update = () => {
+      const now = Date.now()
+      const listed = ids ? ids.split(',').map(Number) : []
+      for (const id of listed) if (!seen.current.has(id)) seen.current.set(id, now)
+      setFresh(listed.filter((id) => now - seen.current.get(id)! < RING_FOR_MS).length)
+    }
+    update()
+    const timer = setInterval(update, 2000)
+    return () => clearInterval(timer)
+  }, [ids])
+
+  return fresh
+}
+
 function Dashboard({ profile, refresh }: { profile: DriverProfile; refresh: () => void }) {
   const toast = useToast()
-  const available = useLoad<Orders>('/driver/orders?tab=available&page_size=1', 5000)
-  const bell = useBell(profile.is_online ? available.data?.counts.available : 0, 'Food is ready for pickup')
+  const available = useLoad<Orders>('/driver/orders?tab=available&page_size=10', 5000)
+  const fresh = useFreshCount(profile.is_online ? (available.data?.items ?? []) : [])
+  const bell = useBell(available.data && fresh, 'Food is ready for pickup')
   const [busy, setBusy] = useState(false)
 
   const flip = async () => {

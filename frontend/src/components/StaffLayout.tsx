@@ -30,6 +30,14 @@ export function StaffLayout({ role }: { role: Exclude<Role, 'customer'> }) {
               <NavLink to="/restaurant/sales">Sales</NavLink>
             </>
           )}
+          {role === 'driver' && (
+            <>
+              <NavLink to="/delivery" end>
+                Orders
+              </NavLink>
+              <NavLink to="/delivery/profile">Profile</NavLink>
+            </>
+          )}
           {role === 'admin' && (
             <>
               <NavLink to="/admin" end>

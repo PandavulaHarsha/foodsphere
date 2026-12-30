@@ -1,18 +1,18 @@
 """Checkout with a dummy payment, past orders, cancel and reorder."""
 import secrets
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, StringConstraints
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from .addresses import remember
 from .cart import CartOut, build_cart, cart_rows, lock_user
 from .catalog import takes_orders
 from .database import get_db
-from .models import CartItem, MenuItem, Order, OrderEvent, OrderItem, Restaurant, Review, User
+from .models import NOT_COUNTED, CartItem, MenuItem, Order, OrderEvent, OrderItem, Restaurant, Review, User
 from .paging import paginate
 from .security import current_customer
 
@@ -27,7 +27,21 @@ STATUS_NAMES = {
     "DELIVERED": "Delivered",
     "CANCELLED": "Cancelled",
     "REJECTED": "Rejected",
+    "EXPIRED": "Not answered",
 }
+
+# A restaurant has this long to accept or reject before the order is cancelled.
+ANSWER_WITHIN = timedelta(minutes=5)
+
+
+def expire_unanswered(db: Session) -> None:
+    """Run before orders are read or changed, so no separate timer program is needed."""
+    late = select(Order).where(Order.status == "PLACED", Order.created_at < func.localtimestamp() - ANSWER_WITHIN)
+    orders = db.scalars(late.with_for_update(skip_locked=True)).all()
+    for order in orders:
+        set_status(db, order, "EXPIRED")
+    if orders:
+        db.commit()
 
 
 def current_status(order: Order) -> str:
@@ -91,7 +105,7 @@ class OrderOut(BaseModel):
 def order_out(db: Session, order: Order, for_customer: bool = False) -> OrderOut:
     lines = db.scalars(select(OrderItem).where(OrderItem.order_id == order.id).order_by(OrderItem.id))
     driver = db.get(User, order.driver_id) if order.driver_id else None
-    show_code = for_customer and order.status not in ["DELIVERED", "CANCELLED", "REJECTED"]
+    show_code = for_customer and order.status not in ["DELIVERED", *NOT_COUNTED]
     events = db.scalars(select(OrderEvent).where(OrderEvent.order_id == order.id).order_by(OrderEvent.id))
     return OrderOut(
         customer_phone=order.customer_phone,
@@ -121,6 +135,7 @@ def order_out(db: Session, order: Order, for_customer: bool = False) -> OrderOut
 
 @router.post("", response_model=OrderOut, status_code=201)
 def place_order(data: Checkout, user: User = Depends(current_customer), db: Session = Depends(get_db)):
+    expire_unanswered(db)
     lock_user(db, user)
     rows = cart_rows(db, user)
     if not rows:
@@ -187,6 +202,7 @@ def my_orders(
     user: User = Depends(current_customer),
     db: Session = Depends(get_db),
 ):
+    expire_unanswered(db)
     query = select(Order).where(Order.user_id == user.id).order_by(Order.id.desc())
     orders, total, pages = paginate(db, query, page, page_size)
     return OrderPage(items=[order_out(db, order, for_customer=True) for order in orders], total=total, page=page, pages=pages)
@@ -202,6 +218,7 @@ def own_order(db: Session, user: User, order_id: int, lock: bool = False) -> Ord
 
 @router.post("/{order_id}/cancel", response_model=OrderOut)
 def cancel_order(order_id: int, user: User = Depends(current_customer), db: Session = Depends(get_db)):
+    expire_unanswered(db)
     lock_user(db, user)
     order = own_order(db, user, order_id, lock=True)
     if order.status != "PLACED":
@@ -235,6 +252,7 @@ def reorder(order_id: int, user: User = Depends(current_customer), db: Session =
 @router.get("/{order_id}", response_model=OrderOut)
 def one_order(order_id: int, user: User = Depends(current_customer), db: Session = Depends(get_db)):
     """Used for the bill."""
+    expire_unanswered(db)
     return order_out(db, own_order(db, user, order_id), for_customer=True)
 
 
