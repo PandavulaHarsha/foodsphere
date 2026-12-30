@@ -27,6 +27,7 @@ export function StaffLayout({ role }: { role: Exclude<Role, 'customer'> }) {
                 Orders
               </NavLink>
               <NavLink to="/restaurant/menu">Menu</NavLink>
+              <NavLink to="/restaurant/sales">Sales</NavLink>
             </>
           )}
           {role === 'admin' && (

@@ -12,6 +12,7 @@ from .models import MenuItem, Order, Restaurant, User
 from .orders import OrderOut, order_out, set_status
 from .paging import paginate
 from .photos import NO_PHOTO, replace_photo
+from .sales import Sales, sales
 from .security import current_owner
 
 router = APIRouter(prefix="/api/owner")
@@ -119,10 +120,20 @@ def orders(
     )
 
 
+class Preparation(BaseModel):
+    prep_minutes: int = Field(20, ge=5, le=90)
+
+
+@router.get("/sales", response_model=Sales)
+def my_sales(user: User = Depends(current_owner), db: Session = Depends(get_db)):
+    return sales(db, own_restaurant(db, user).id)
+
+
 @router.post("/orders/{order_id}/{action}", response_model=OwnerOrder)
 def change_order(
     order_id: int,
     action: Literal["accept", "reject", "ready"],
+    data: Preparation | None = None,
     user: User = Depends(current_owner),
     db: Session = Depends(get_db),
 ):
@@ -134,6 +145,8 @@ def change_order(
     if order.status != needed:
         raise HTTPException(409, "This order has already changed. Please check its status.")
     set_status(db, order, new)
+    if action == "accept":
+        order.prep_minutes = (data or Preparation()).prep_minutes
     db.commit()
     return owner_order(db, order)
 
@@ -145,6 +158,7 @@ class Dish(BaseModel):
     is_veg: bool
     is_bestseller: bool = False
     is_available: bool = True
+    section: Literal["Starters", "Main course", "Breads", "Desserts", "Drinks"] = "Main course"
 
 
 class OwnerMenu(BaseModel):

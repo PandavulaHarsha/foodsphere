@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useCart } from '../cart-context'
 import { QuantityButtons } from '../components/QuantityButtons'
-import { rupees, type Menu as MenuData, type Review } from '../types'
+import { rupees, SECTIONS, type Menu as MenuData, type Review } from '../types'
 import { useLoad } from '../useLoad'
 
 export function Menu() {
@@ -51,8 +51,11 @@ export function Menu() {
       {shown.length === 0 && (
         <EmptyState icon="🥗" title="No veg dishes here" text="Untick “Veg only” to see the whole menu." />
       )}
-      <div className="grid">
-        {shown.map((item) => {
+      {SECTIONS.filter((section) => shown.some((item) => item.section === section)).map((section) => (
+        <section key={section}>
+          <h2 className="section-title">{section}</h2>
+          <div className="grid">
+            {shown.filter((item) => item.section === section).map((item) => {
           const quantity = cart?.items.find((line) => line.menu_item_id === item.id)?.quantity ?? 0
           return (
             <article key={item.id} className="card dish">
@@ -79,8 +82,10 @@ export function Menu() {
               </div>
             </article>
           )
-        })}
-      </div>
+            })}
+          </div>
+        </section>
+      ))}
       {cart && cart.items.length > 0 && (
         <Link to="/cart" className="cartbar">
           <span>

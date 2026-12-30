@@ -22,6 +22,8 @@ class User(Base):
     # "owner" is a restaurant, "driver" a delivery partner. A driver starts as "pending".
     phone: Mapped[str] = mapped_column(String(20), server_default="")
     status: Mapped[str] = mapped_column(String(20), server_default="approved")
+    # A delivery partner switches this off when not working.
+    is_online: Mapped[bool] = mapped_column(default=True, server_default="true")
 
 
 class Restaurant(Base):
@@ -55,6 +57,8 @@ class MenuItem(Base):
     description: Mapped[str] = mapped_column(String(300), server_default="")
     is_bestseller: Mapped[bool] = mapped_column(server_default="false")
     is_available: Mapped[bool] = mapped_column(default=True)
+    # The heading it is listed under on the menu.
+    section: Mapped[str] = mapped_column(String(30), default="Main course", server_default="Main course")
 
 
 class CartItem(Base):
@@ -84,6 +88,11 @@ class Order(Base):
     driver_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
     # The customer tells this to the driver, to show the food really arrived.
     delivery_code: Mapped[str] = mapped_column(String(4), server_default="")
+    customer_phone: Mapped[str] = mapped_column(String(10), server_default="")
+    instructions: Mapped[str] = mapped_column(String(200), server_default="")
+    # How long the restaurant said the food would take.
+    prep_minutes: Mapped[int | None]
+    driver_stars: Mapped[int | None]
     payment_method: Mapped[str] = mapped_column(String(20), default="DUMMY")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
@@ -155,3 +164,15 @@ class OrderEvent(Base):
     order_id: Mapped[int] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"), index=True)
     status: Mapped[str] = mapped_column(String(30))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Address(Base):
+    """A delivery address the customer saved under a name."""
+
+    __tablename__ = "addresses"
+    __table_args__ = (UniqueConstraint("user_id", "label"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    label: Mapped[str] = mapped_column(String(20))
+    address: Mapped[str] = mapped_column(String(500))

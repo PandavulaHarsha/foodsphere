@@ -31,10 +31,13 @@ export function OwnerOrders() {
   // Rejecting cannot be undone, so it takes a second press.
   const [rejecting, setRejecting] = useState(0)
 
+  const [minutes, setMinutes] = useState(20)
+
   const act = async (order: OwnerOrder, action: string) => {
     setBusy(true)
     try {
-      const changed = await api<OwnerOrder>(`/owner/orders/${order.id}/${action}`, {})
+      const body = action === 'accept' ? { prep_minutes: minutes } : {}
+      const changed = await api<OwnerOrder>(`/owner/orders/${order.id}/${action}`, body)
       toast(`Order ${order.id} is now: ${changed.status}`)
     } catch (problem) {
       toast((problem as ApiError).message, 'error')
@@ -88,7 +91,23 @@ export function OwnerOrders() {
               </li>
             ))}
           </ul>
-          <p className="note">Deliver to: {order.address}</p>
+          <p className="note">
+            Deliver to: {order.address} · Phone: {order.customer_phone || 'not given'}
+          </p>
+          {order.instructions && <p className="instructions">📝 {order.instructions}</p>}
+          {order.status === 'Preparing' && order.prep_minutes && <p className="note">Promised in {order.prep_minutes} minutes</p>}
+          {order.status === 'Placed' && (
+            <label className="sort">
+              Ready in
+              <select value={minutes} onChange={(event) => setMinutes(Number(event.target.value))}>
+                {[10, 15, 20, 30, 45, 60].map((value) => (
+                  <option key={value} value={value}>
+                    {value} minutes
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {(order.status === 'Ready for pickup' || order.status === 'Out for delivery') && (
             <p>
               {order.driver_name

@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { api, ApiError, uploadPhoto } from '../api'
 import { PhotoPicker } from '../components/PhotoPicker'
 import { useToast } from '../toast-context'
-import { rupees, type MenuItem, type OwnerMenu as Menu, type OwnerRestaurant } from '../types'
+import { rupees, SECTIONS, type MenuItem, type OwnerMenu as Menu, type OwnerRestaurant } from '../types'
 import { useLoad } from '../useLoad'
 
 function DishForm({ dish, onDone, onCancel }: { dish?: MenuItem; onDone: () => void; onCancel: () => void }) {
@@ -21,6 +21,7 @@ function DishForm({ dish, onDone, onCancel }: { dish?: MenuItem; onDone: () => v
       is_veg: form.has('veg'),
       is_bestseller: form.has('bestseller'),
       is_available: dish?.is_available ?? true,
+      section: form.get('section'),
     }
     setBusy(true)
     try {
@@ -45,6 +46,14 @@ function DishForm({ dish, onDone, onCancel }: { dish?: MenuItem; onDone: () => v
       <label>
         Dish name
         <input name="name" required maxLength={100} defaultValue={dish?.name} />
+      </label>
+      <label>
+        Menu group
+        <select name="section" defaultValue={dish?.section ?? 'Main course'}>
+          {SECTIONS.map((name) => (
+            <option key={name}>{name}</option>
+          ))}
+        </select>
       </label>
       <PhotoPicker label="Photo" current={dish?.image_url} onPick={setPhoto} />
       <label>
@@ -167,6 +176,7 @@ export function OwnerMenu() {
               <strong>{rupees(dish.price_paise)}</strong>
             </div>
             <p className={dish.is_veg ? 'diet veg' : 'diet nonveg'}>{dish.is_veg ? 'Veg' : 'Non-veg'}</p>
+            <p className="note">{dish.section}</p>
             {!dish.is_available && <p className="down">Sold out</p>}
             <div className="row">
               <button disabled={busy} onClick={() => toggle(dish)}>

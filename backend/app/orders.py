@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from .addresses import remember
 from .cart import CartOut, build_cart, cart_rows, lock_user
 from .catalog import takes_orders
 from .database import get_db
@@ -43,6 +44,10 @@ class Checkout(BaseModel):
     address: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=500)]
     payment_method: Literal["DEMO_UPI", "DEMO_CARD", "CASH"] = "DEMO_UPI"
     save_address: bool = False
+    # The name the address is saved under.
+    address_label: Literal["Home", "Office", "Other"] = "Home"
+    phone: Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^[0-9]{10}$")]
+    instructions: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] = ""
     coupon: str = ""
 
 
@@ -77,6 +82,10 @@ class OrderOut(BaseModel):
     # Filled in only for the customer who placed the order.
     delivery_code: str
     history: list[Event]
+    customer_phone: str
+    instructions: str
+    prep_minutes: int | None
+    driver_stars: int | None
 
 
 def order_out(db: Session, order: Order, for_customer: bool = False) -> OrderOut:
@@ -85,6 +94,10 @@ def order_out(db: Session, order: Order, for_customer: bool = False) -> OrderOut
     show_code = for_customer and order.status not in ["DELIVERED", "CANCELLED", "REJECTED"]
     events = db.scalars(select(OrderEvent).where(OrderEvent.order_id == order.id).order_by(OrderEvent.id))
     return OrderOut(
+        customer_phone=order.customer_phone,
+        instructions=order.instructions,
+        prep_minutes=order.prep_minutes,
+        driver_stars=order.driver_stars,
         history=[Event(status=STATUS_NAMES[e.status], at=e.created_at.replace(tzinfo=timezone.utc)) for e in events],
         driver_name=driver.name if driver else "",
         driver_phone=driver.phone if driver else "",
@@ -133,6 +146,8 @@ def place_order(data: Checkout, user: User = Depends(current_customer), db: Sess
         status="PLACED",
         delivery_code=f"{secrets.randbelow(10000):04d}",
         address=data.address,
+        customer_phone=data.phone,
+        instructions=data.instructions,
         payment_method=data.payment_method,
     )
     db.add(order)
@@ -149,8 +164,11 @@ def place_order(data: Checkout, user: User = Depends(current_customer), db: Sess
             )
         )
     db.execute(delete(CartItem).where(CartItem.user_id == user.id))
+    # Kept so the next checkout does not ask again.
+    user.phone = data.phone
     if data.save_address:
         user.address = data.address
+        remember(db, user, data.address_label, data.address)
     db.commit()
     return order_out(db, order, for_customer=True)
 
@@ -214,8 +232,16 @@ def reorder(order_id: int, user: User = Depends(current_customer), db: Session =
     return build_cart(db, user)
 
 
+@router.get("/{order_id}", response_model=OrderOut)
+def one_order(order_id: int, user: User = Depends(current_customer), db: Session = Depends(get_db)):
+    """Used for the bill."""
+    return order_out(db, own_order(db, user, order_id), for_customer=True)
+
+
 class NewReview(BaseModel):
     stars: int = Field(ge=1, le=5)
+    # For the delivery partner, if there was one.
+    driver_stars: int | None = Field(None, ge=1, le=5)
     comment: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] = ""
 
 
@@ -228,6 +254,8 @@ def review_order(order_id: int, data: NewReview, user: User = Depends(current_cu
         raise HTTPException(409, "You can rate an order after it is delivered")
     if db.scalar(select(Review.id).where(Review.order_id == order.id)):
         raise HTTPException(409, "You have already rated this order")
+    if order.driver_id:
+        order.driver_stars = data.driver_stars
     db.add(
         Review(
             restaurant_id=order.restaurant_id,

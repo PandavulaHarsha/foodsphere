@@ -89,11 +89,14 @@ export function Orders() {
             Order {order.id} · {new Date(order.created_at).toLocaleString('en-IN')} ·{' '}
             {PAYMENTS[order.payment_method] ?? 'Paid online'}
           </p>
+          {order.status === 'Preparing' && order.prep_minutes && (
+            <p className="ok">The restaurant expects your food to be ready in about {order.prep_minutes} minutes.</p>
+          )}
           <Timeline order={order} />
           {order.driver_name && order.status !== 'Delivered' && (
             <p>
               <strong>{order.driver_name}</strong> is your delivery partner ·{' '}
-              <a href={`tel:${order.driver_phone}`}>{order.driver_phone}</a>
+              {order.driver_phone}
             </p>
           )}
           {order.delivery_code && order.status !== 'Placed' && (
@@ -115,8 +118,12 @@ export function Orders() {
             </p>
           )}
           <p className="note">Deliver to: {order.address}</p>
+          {order.instructions && <p className="note">Instructions: {order.instructions}</p>}
+          <p>
+            <Link to={`/orders/${order.id}/bill`}>View bill</Link>
+          </p>
           {order.review_stars !== null && <p className="rating">You rated this ★ {order.review_stars}</p>}
-          {order.status === 'Delivered' && order.review_stars === null && <RateOrder id={order.id} onDone={refresh} />}
+          {order.status === 'Delivered' && order.review_stars === null && <RateOrder id={order.id} driver={order.driver_name} onDone={refresh} />}
           <div className="row">
             <button disabled={busy} onClick={() => reorder(order.id)}>
               {confirming === `reorder-${order.id}` ? 'Replace my cart?' : 'Reorder'}

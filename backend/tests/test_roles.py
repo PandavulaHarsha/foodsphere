@@ -4,7 +4,7 @@ from app import limiter
 from app.make_user import make_user
 
 PASSWORD = "test-password-1"
-ADDRESS = {"address": "12 MG Road, Hyderabad"}
+ADDRESS = {"address": "12 MG Road, Hyderabad", "phone": "9876543210"}
 DISH = {"name": "Lassi", "price_paise": 8000, "is_veg": True}
 
 

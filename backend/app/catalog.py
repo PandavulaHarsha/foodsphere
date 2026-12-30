@@ -53,6 +53,7 @@ class MenuItemOut(BaseModel):
     is_available: bool
     description: str
     is_bestseller: bool
+    section: str
 
 
 class MenuOut(BaseModel):

@@ -12,6 +12,8 @@ import { DriverOrders } from './pages/DriverOrders'
 import { DriverSignup } from './pages/DriverSignup'
 import { OwnerMenu } from './pages/OwnerMenu'
 import { OwnerOrders } from './pages/OwnerOrders'
+import { OwnerSales } from './pages/OwnerSales'
+import { BillPage } from './pages/BillPage'
 import { AuthForm } from './pages/AuthForm'
 import { CartPage } from './pages/CartPage'
 import { Checkout } from './pages/Checkout'
@@ -39,11 +41,13 @@ function App() {
                     <Route path="/cart" element={<CartPage />} />
                     <Route path="/checkout" element={<Checkout />} />
                     <Route path="/orders" element={<Orders />} />
+                    <Route path="/orders/:id/bill" element={<BillPage />} />
                     <Route path="/profile" element={<Profile />} />
                   </Route>
                   <Route element={<StaffLayout role="owner" />}>
                     <Route path="/restaurant" element={<OwnerOrders />} />
                     <Route path="/restaurant/menu" element={<OwnerMenu />} />
+                    <Route path="/restaurant/sales" element={<OwnerSales />} />
                   </Route>
                   <Route element={<StaffLayout role="driver" />}>
                     <Route path="/delivery" element={<DriverOrders />} />

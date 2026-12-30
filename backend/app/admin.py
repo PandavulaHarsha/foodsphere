@@ -13,6 +13,7 @@ from .make_user import make_user
 from .models import Coupon, MenuItem, Order, Restaurant, User
 from .orders import OrderOut, order_out, set_status
 from .paging import paginate
+from .sales import Sales, sales
 from .security import current_admin
 
 # Every address here needs an admin, so no single one can be forgotten.
@@ -48,6 +49,11 @@ def summary(db: Session = Depends(get_db)):
         orders=orders,
         order_value_paise=value,
     )
+
+
+@router.get("/sales", response_model=Sales)
+def all_sales(db: Session = Depends(get_db)):
+    return sales(db)
 
 
 class AdminRestaurant(BaseModel):

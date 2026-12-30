@@ -4,8 +4,10 @@ import { useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../api'
 import { EmptyState } from '../components/EmptyState'
 import { Pagination } from '../components/Pagination'
+import { SoundButton } from '../components/SoundButton'
 import { useToast } from '../toast-context'
-import { rupees, type DriverOrder, type DriverOrders as Orders } from '../types'
+import { rupees, type DriverOrder, type DriverOrders as Orders, type DriverProfile } from '../types'
+import { useBell } from '../useBell'
 import { useLoad } from '../useLoad'
 
 const TABS = [
@@ -49,6 +51,12 @@ function Job({ order, onChange }: { order: DriverOrder; onChange: () => void }) 
       <p>
         <strong>Deliver to:</strong> {order.customer_name}, {order.address}
       </p>
+      {order.customer_phone && (
+        <p>
+          <strong>Customer phone:</strong> {order.customer_phone}
+        </p>
+      )}
+      {order.instructions && <p className="instructions">📝 {order.instructions}</p>}
       {order.payment_method === 'CASH' && <p className="down">Collect {rupees(order.total_paise)} in cash</p>}
       <ul className="summary">
         {order.items.map((item) => (
@@ -117,8 +125,61 @@ function Jobs() {
   )
 }
 
+function Dashboard({ profile, refresh }: { profile: DriverProfile; refresh: () => void }) {
+  const toast = useToast()
+  const available = useLoad<Orders>('/driver/orders?tab=available&page_size=1', 5000)
+  const bell = useBell(profile.is_online ? available.data?.counts.available : 0, 'Food is ready for pickup')
+  const [busy, setBusy] = useState(false)
+
+  const flip = async () => {
+    setBusy(true)
+    try {
+      await api('/driver/online', { is_online: !profile.is_online }, 'PUT')
+      toast(profile.is_online ? 'You are offline' : 'You are online')
+      refresh()
+    } catch (problem) {
+      toast((problem as ApiError).message, 'error')
+    }
+    setBusy(false)
+  }
+
+  return (
+    <>
+      <div className="row tools">
+        <button
+          className={profile.is_online ? 'switch on' : 'switch'}
+          role="switch"
+          aria-checked={profile.is_online}
+          disabled={busy}
+          onClick={flip}
+        >
+          <span aria-hidden="true" />
+          {profile.is_online ? 'Online' : 'Offline'}
+        </button>
+        <SoundButton {...bell} />
+      </div>
+      <div className="stats">
+        <p>
+          <strong>{rupees(profile.today.earned_paise)}</strong>Earned today ({profile.today.deliveries})
+        </p>
+        <p>
+          <strong>{rupees(profile.total.earned_paise)}</strong>Earned in total ({profile.total.deliveries})
+        </p>
+        <p>
+          <strong>{rupees(profile.today.cash_paise)}</strong>Cash to hand over today
+        </p>
+        <p>
+          <strong>{profile.rating ? `★ ${profile.rating.toFixed(1)}` : 'New'}</strong>Your rating
+        </p>
+      </div>
+      {!profile.is_online && <p className="notice">You are offline. Go online to see new orders.</p>}
+      <Jobs />
+    </>
+  )
+}
+
 export function DriverOrders() {
-  const { data } = useLoad<{ status: string }>('/driver/me', 5000)
+  const { data, refresh } = useLoad<DriverProfile>('/driver/me', 5000)
 
   return (
     <div className="narrow">
@@ -134,7 +195,7 @@ export function DriverOrders() {
           <strong>Your account is not approved for deliveries.</strong>
         </p>
       )}
-      {data?.status === 'approved' && <Jobs />}
+      {data?.status === 'approved' && <Dashboard profile={data} refresh={refresh} />}
     </div>
   )
 }

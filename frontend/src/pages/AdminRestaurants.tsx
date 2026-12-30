@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../api'
 import { EmptyState } from '../components/EmptyState'
 import { Pagination } from '../components/Pagination'
+import { SalesChart } from '../components/SalesChart'
 import { useToast } from '../toast-context'
 import { rupees, type AdminRestaurant, type AdminSummary, type Page } from '../types'
 import { useLoad } from '../useLoad'
@@ -140,6 +141,10 @@ export function AdminRestaurants() {
           </p>
         </div>
       )}
+      <details className="sales">
+        <summary>Sales chart and best selling dishes</summary>
+        <SalesChart path="/admin/sales" />
+      </details>
       <div className="tools">
         {TABS.map((item) => (
           <button

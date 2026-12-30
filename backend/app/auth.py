@@ -33,6 +33,7 @@ class UserOut(BaseModel):
     email: str
     address: str
     role: str
+    phone: str
 
 
 class ProfileUpdate(BaseModel):
@@ -41,7 +42,7 @@ class ProfileUpdate(BaseModel):
 
 
 def user_out(user: User) -> UserOut:
-    return UserOut(id=user.id, name=user.name, email=user.email, address=user.address, role=user.role)
+    return UserOut(id=user.id, name=user.name, email=user.email, address=user.address, role=user.role, phone=user.phone)
 
 
 class TokenOut(BaseModel):

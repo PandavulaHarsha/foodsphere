@@ -1184,3 +1184,74 @@ button.sound-off {
   padding: 6px 12px;
   background: #c0262d;
 }
+
+/* Sales chart */
+
+.chart {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  align-items: end;
+  margin-bottom: 10px;
+  text-align: center;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.column .value {
+  min-height: 1.2em;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.column .bar {
+  width: min(24px, 80%);
+  background: var(--brand);
+  border-radius: 4px 4px 0 0;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+th,
+td {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+details.sales {
+  margin-bottom: 16px;
+}
+
+summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.instructions {
+  padding: 8px 12px;
+  background: #fff3bf;
+  border-radius: 8px;
+}
+
+@media print {
+  header,
+  footer,
+  .no-print,
+  .toasts {
+    display: none !important;
+  }
+
+  .printable {
+    box-shadow: none;
+  }
+}

@@ -82,7 +82,7 @@ def test_favourites_filter(client, auth, many):
 def test_order_pages(client, auth, menu):
     for _ in range(7):
         client.put(f"/api/cart/items/{menu['Margherita']}", json={"quantity": 1}, headers=auth)
-        client.post("/api/orders", json={"address": "12 MG Road, Hyderabad"}, headers=auth)
+        client.post("/api/orders", json={"address": "12 MG Road, Hyderabad", "phone": "9876543210"}, headers=auth)
 
     first = client.get("/api/orders", headers=auth).json()
     second = client.get("/api/orders", params={"page": 2}, headers=auth).json()

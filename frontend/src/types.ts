@@ -20,6 +20,7 @@ export type MenuItem = {
   is_available: boolean
   description: string
   is_bestseller: boolean
+  section: string
 }
 
 export type Menu = { restaurant: Restaurant; items: MenuItem[] }
@@ -65,6 +66,10 @@ export type Order = {
   driver_phone: string
   delivery_code: string
   history: { status: string; at: string }[]
+  customer_phone: string
+  instructions: string
+  prep_minutes: number | null
+  driver_stars: number | null
 }
 
 export const rupees = (paise: number) =>
@@ -134,6 +139,26 @@ export type CartCoupon = {
 
 export const shortDate = (day: string) =>
   new Date(`${day}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+
+export const SECTIONS = ['Starters', 'Main course', 'Breads', 'Desserts', 'Drinks']
+
+export type SavedAddress = { id: number; label: string; address: string }
+
+export type Earnings = { deliveries: number; earned_paise: number; cash_paise: number }
+
+export type DriverProfile = {
+  name: string
+  status: string
+  is_online: boolean
+  rating: number | null
+  today: Earnings
+  total: Earnings
+}
+
+export type Sales = {
+  days: { day: string; orders: number; value_paise: number }[]
+  top_dishes: { name: string; quantity: number }[]
+}
 
 export const PAYMENTS: Record<string, string> = {
   DEMO_UPI: 'UPI',

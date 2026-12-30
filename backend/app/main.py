@@ -3,6 +3,7 @@ from fastapi import FastAPI
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from .addresses import router as addresses_router
 from .admin import router as admin_router
 from .auth import router as auth_router
 from .cart import router as cart_router
@@ -16,6 +17,7 @@ from .owner import router as owner_router
 from .photos import router as photos_router
 
 app = FastAPI(title="FoodSphere API")
+app.include_router(addresses_router)
 app.include_router(admin_router)
 app.include_router(auth_router)
 app.include_router(catalog_router)

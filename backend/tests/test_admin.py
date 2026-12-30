@@ -6,7 +6,7 @@ from app.make_user import make_user
 from app.models import Restaurant
 
 PASSWORD = "test-password-1"
-ADDRESS = {"address": "12 MG Road, Hyderabad"}
+ADDRESS = {"address": "12 MG Road, Hyderabad", "phone": "9876543210"}
 PARTNER = {
     "name": "Kiran",
     "email": "kiran@example.com",

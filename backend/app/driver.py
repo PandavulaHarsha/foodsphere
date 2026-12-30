@@ -1,14 +1,16 @@
 """What a delivery partner does: take a ready order, collect it and hand it over."""
+from datetime import timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import false, func, select, true
 from sqlalchemy.orm import Session
 
 from . import limiter
+from .coupons import INDIA, today
 from .database import get_db
-from .models import Order, Restaurant, User
+from .models import Order, OrderEvent, Restaurant, User
 from .orders import OrderOut, order_out, set_status
 from .paging import paginate
 from .security import current_driver
@@ -22,14 +24,63 @@ def approved_driver(user: User = Depends(current_driver)) -> User:
     return user
 
 
+# What a partner earns for each delivery, also when the customer paid no delivery fee.
+PAY_PER_DELIVERY_PAISE = 4000
+
+
+class Earnings(BaseModel):
+    deliveries: int
+    earned_paise: int
+    # Cash taken from customers, to be handed to the company.
+    cash_paise: int
+
+
 class DriverProfile(BaseModel):
     name: str
     status: str
+    is_online: bool
+    rating: float | None
+    today: Earnings
+    total: Earnings
+
+
+def earnings(orders: list[Order]) -> Earnings:
+    return Earnings(
+        deliveries=len(orders),
+        earned_paise=len(orders) * PAY_PER_DELIVERY_PAISE,
+        cash_paise=sum(o.total_paise for o in orders if o.payment_method == "CASH"),
+    )
 
 
 @router.get("/me", response_model=DriverProfile)
-def me(user: User = Depends(current_driver)):
-    return DriverProfile(name=user.name, status=user.status)
+def me(user: User = Depends(current_driver), db: Session = Depends(get_db)):
+    rows = db.execute(
+        select(Order, OrderEvent.created_at)
+        .join(OrderEvent, (OrderEvent.order_id == Order.id) & (OrderEvent.status == "DELIVERED"))
+        .where(Order.driver_id == user.id, Order.status == "DELIVERED")
+    ).all()
+    # "Today" is the day in India, wherever the server is.
+    done_today = [o for o, at in rows if at.replace(tzinfo=timezone.utc).astimezone(INDIA).date() == today()]
+    stars = [o.driver_stars for o, _ in rows if o.driver_stars]
+    return DriverProfile(
+        name=user.name,
+        status=user.status,
+        is_online=user.is_online,
+        rating=round(sum(stars) / len(stars), 1) if stars else None,
+        today=earnings(done_today),
+        total=earnings([o for o, _ in rows]),
+    )
+
+
+class Online(BaseModel):
+    is_online: bool
+
+
+@router.put("/online", response_model=DriverProfile)
+def set_online(data: Online, user: User = Depends(approved_driver), db: Session = Depends(get_db)):
+    user.is_online = data.is_online
+    db.commit()
+    return me(user, db)
 
 
 class DriverOrder(OrderOut):
@@ -40,8 +91,12 @@ class DriverOrder(OrderOut):
 
 def driver_order(db: Session, order: Order) -> DriverOrder:
     restaurant = db.get(Restaurant, order.restaurant_id)
+    details = order_out(db, order)
+    # The customer's number is shown only once a partner has taken the order.
+    if order.driver_id is None:
+        details.customer_phone = ""
     return DriverOrder(
-        **order_out(db, order).model_dump(),
+        **details.model_dump(),
         customer_name=db.get(User, order.user_id).name,
         restaurant_address=restaurant.address,
         restaurant_phone=restaurant.phone,
@@ -65,7 +120,7 @@ def orders(
     db: Session = Depends(get_db),
 ):
     tabs = {
-        "available": [Order.status == "READY", Order.driver_id.is_(None)],
+        "available": [Order.status == "READY", Order.driver_id.is_(None), true() if user.is_online else false()],
         "mine": [Order.status.in_(["READY", "OUT"]), Order.driver_id == user.id],
         "done": [Order.status == "DELIVERED", Order.driver_id == user.id],
     }
@@ -97,6 +152,8 @@ def own_delivery(db: Session, user: User, order_id: int) -> Order:
 
 @router.post("/orders/{order_id}/claim", response_model=DriverOrder)
 def claim(order_id: int, user: User = Depends(approved_driver), db: Session = Depends(get_db)):
+    if not user.is_online:
+        raise HTTPException(409, "Go online to take orders")
     order = locked_order(db, order_id)
     if order.status != "READY" or order.driver_id is not None:
         raise HTTPException(409, "This order is no longer available")

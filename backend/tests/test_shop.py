@@ -5,7 +5,7 @@ from app.cart import bill
 from app.database import SessionLocal
 from app.models import MenuItem, Order
 
-ADDRESS = {"address": "12 MG Road, Hyderabad"}
+ADDRESS = {"address": "12 MG Road, Hyderabad", "phone": "9876543210"}
 
 
 def put(client, auth, item_id, quantity, **params):
@@ -102,7 +102,7 @@ def test_users_see_only_their_own_orders(client, auth, menu):
 
 def test_checkout_needs_a_real_address(client, auth, menu):
     put(client, auth, menu["Margherita"], 1)
-    assert client.post("/api/orders", json={"address": "   short   "}, headers=auth).status_code == 422
+    assert client.post("/api/orders", json={"address": "   short   ", "phone": "9876543210"}, headers=auth).status_code == 422
 
 
 @pytest.mark.parametrize(
