@@ -1,25 +1,19 @@
-import { useToast } from '../toast-context'
-import { useCart } from '../cart-context'
 import type { Coupon } from '../types'
 import { useLoad } from '../useLoad'
 
+// One row that scrolls sideways, so any number of offers takes the same space.
 export function OfferBanner() {
   const { data } = useLoad<Coupon[]>('/coupons')
-  const { coupon, applyCoupon } = useCart()
-  const toast = useToast()
 
   if (!data?.length) return null
 
   return (
     <section className="offers" aria-label="Offers">
       {data.map((offer) => (
-        <button key={offer.code} aria-pressed={coupon === offer.code} onClick={() => {
-            applyCoupon(offer.code)
-            toast(`${offer.code} chosen. It applies in your cart.`)
-          }}>
+        <div key={offer.code} className="offer">
           <strong>{offer.title}</strong>
-          <span>{coupon === offer.code ? `${offer.code} chosen. See your cart.` : `Tap to use ${offer.code}`}</span>
-        </button>
+          <span>Use {offer.code} in your cart</span>
+        </div>
       ))}
     </section>
   )

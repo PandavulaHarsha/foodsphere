@@ -1,3 +1,4 @@
+import { Loading } from '../components/Loading'
 import { EmptyState } from '../components/EmptyState'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -21,7 +22,7 @@ export function Menu() {
         </Link>
       </EmptyState>
     )
-  if (!data) return <p>Loading...</p>
+  if (!data) return <Loading grid cards={6} />
 
   const { restaurant, items } = data
   const shown = items.filter((item) => !vegOnly || item.is_veg)
@@ -38,6 +39,11 @@ export function Menu() {
           </p>
         </div>
       </section>
+      {!restaurant.is_open && (
+        <p className="notice" role="status">
+          <strong>Closed right now.</strong> You can look at the menu and order when it opens.
+        </p>
+      )}
       <label className="check">
         <input type="checkbox" checked={vegOnly} onChange={(event) => setVegOnly(event.target.checked)} />
         Veg only
@@ -60,8 +66,8 @@ export function Menu() {
                 <p className={item.is_veg ? 'diet veg' : 'diet nonveg'}>{item.is_veg ? 'Veg' : 'Non-veg'}</p>
                 <div className="row">
                   <strong>{rupees(item.price_paise)}</strong>
-                  {!item.is_available ? (
-                    <span className="note">Not available</span>
+                  {!item.is_available || !restaurant.is_open ? (
+                    <span className="note">{item.is_available ? 'Closed' : 'Not available'}</span>
                   ) : quantity > 0 ? (
                     <QuantityButtons id={item.id} name={item.name} quantity={quantity} />
                   ) : (

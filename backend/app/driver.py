@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from . import limiter
 from .database import get_db
 from .models import Order, Restaurant, User
-from .orders import OrderOut, order_out
+from .orders import OrderOut, order_out, set_status
 from .paging import paginate
 from .security import current_driver
 
@@ -110,7 +110,7 @@ def pickup(order_id: int, user: User = Depends(approved_driver), db: Session = D
     order = own_delivery(db, user, order_id)
     if order.status != "READY":
         raise HTTPException(409, "This order has already changed. Please check its status.")
-    order.status = "OUT"
+    set_status(db, order, "OUT")
     db.commit()
     return driver_order(db, order)
 
@@ -129,6 +129,6 @@ def deliver(order_id: int, data: Code, user: User = Depends(approved_driver), db
     if data.code != order.delivery_code:
         limiter.record_failure(key)
         raise HTTPException(409, "That code is not right. Please ask the customer again.")
-    order.status = "DELIVERED"
+    set_status(db, order, "DELIVERED")
     db.commit()
     return driver_order(db, order)

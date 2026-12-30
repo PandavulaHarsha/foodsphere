@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from .catalog import MenuItemOut
 from .database import get_db
 from .models import MenuItem, Order, Restaurant, User
-from .orders import OrderOut, order_out
+from .orders import OrderOut, order_out, set_status
 from .paging import paginate
 from .photos import NO_PHOTO, replace_photo
 from .security import current_owner
@@ -60,6 +60,7 @@ class OwnerRestaurant(BaseModel):
     reject_reason: str
     dishes: int
     image_url: str
+    is_open: bool
 
 
 @router.get("/restaurant", response_model=OwnerRestaurant)
@@ -69,7 +70,20 @@ def restaurant_status(user: User = Depends(current_owner), db: Session = Depends
     return OwnerRestaurant(
         name=restaurant.name, status=restaurant.status, reject_reason=restaurant.reject_reason, dishes=dishes,
         image_url=restaurant.image_url,
+        is_open=restaurant.is_open,
     )
+
+
+class Open(BaseModel):
+    is_open: bool
+
+
+@router.put("/restaurant/open", response_model=OwnerRestaurant)
+def set_open(data: Open, user: User = Depends(current_owner), db: Session = Depends(get_db)):
+    """A closed restaurant stays on the site but takes no new orders."""
+    own_restaurant(db, user).is_open = data.is_open
+    db.commit()
+    return restaurant_status(user, db)
 
 
 @router.post("/restaurant/photo", response_model=OwnerRestaurant)
@@ -119,7 +133,7 @@ def change_order(
     needed, new = ACTIONS[action]
     if order.status != needed:
         raise HTTPException(409, "This order has already changed. Please check its status.")
-    order.status = new
+    set_status(db, order, new)
     db.commit()
     return owner_order(db, order)
 

@@ -1,3 +1,4 @@
+import { Loading } from '../components/Loading'
 import { useState, type FormEvent } from 'react'
 import { api, ApiError, uploadPhoto } from '../api'
 import { PhotoPicker } from '../components/PhotoPicker'
@@ -152,7 +153,7 @@ export function OwnerMenu() {
           {error}
         </p>
       )}
-      {!data && !error && <p>Loading...</p>}
+      {!data && !error && <Loading />}
       <CoverPhoto />
       {editing === 'new' && <DishForm onDone={done} onCancel={() => setEditing(null)} />}
       {data?.items.map((dish) =>

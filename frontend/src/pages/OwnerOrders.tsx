@@ -1,7 +1,9 @@
+import { Loading } from '../components/Loading'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../api'
 import { EmptyState } from '../components/EmptyState'
+import { OpenSwitch } from '../components/OpenSwitch'
 import { Pagination } from '../components/Pagination'
 import { useToast } from '../toast-context'
 import { PAYMENTS, rupees, type OwnerOrder, type OwnerOrders as Orders } from '../types'
@@ -44,7 +46,10 @@ export function OwnerOrders() {
 
   return (
     <div className="narrow">
-      <h1>{data?.restaurant_name ?? 'Orders'}</h1>
+      <div className="row">
+        <h1>{data?.restaurant_name ?? 'Orders'}</h1>
+        <OpenSwitch />
+      </div>
       <div className="tools">
         {TABS.map((item) => (
           <button
@@ -62,7 +67,7 @@ export function OwnerOrders() {
           {error}
         </p>
       )}
-      {!data && !error && <p>Loading...</p>}
+      {!data && !error && <Loading />}
       {data?.items.length === 0 && <EmptyState icon="🧾" title="No orders here" text={tab.empty} />}
       {data?.items.map((order) => (
         <article key={order.id} className="order">

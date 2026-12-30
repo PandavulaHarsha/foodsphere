@@ -1,3 +1,4 @@
+import { Loading } from '../components/Loading'
 import { useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../api'
@@ -104,7 +105,7 @@ function Jobs() {
           {error}
         </p>
       )}
-      {!data && !error && <p>Loading...</p>}
+      {!data && !error && <Loading />}
       {data?.items.length === 0 && <EmptyState icon="🛵" title="Nothing here yet" text={tab.empty} />}
       {data?.items.map((order) => (
         <Job key={order.id} order={order} onChange={refresh} />
@@ -122,7 +123,7 @@ export function DriverOrders() {
   return (
     <div className="narrow">
       <h1>Deliveries</h1>
-      {!data && <p>Loading...</p>}
+      {!data && <Loading />}
       {data?.status === 'pending' && (
         <p className="notice" role="status">
           <strong>Waiting for approval.</strong> Orders will appear here once you are approved.

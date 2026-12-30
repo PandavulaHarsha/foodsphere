@@ -2,6 +2,7 @@ import { Link, Navigate, NavLink, Outlet } from 'react-router-dom'
 import type { Role } from '../api'
 import { useAuth } from '../auth-context'
 import { ApprovalNotice } from './ApprovalNotice'
+import { NewOrderAlert } from './NewOrderAlert'
 import { homeFor } from '../roles'
 import { useToast } from '../toast-context'
 
@@ -33,11 +34,12 @@ export function StaffLayout({ role }: { role: Exclude<Role, 'customer'> }) {
               <NavLink to="/admin" end>
                 Restaurants
               </NavLink>
-              <NavLink to="/admin/drivers">Delivery partners</NavLink>
+              <NavLink to="/admin/drivers">Delivery</NavLink>
               <NavLink to="/admin/orders">Orders</NavLink>
               <NavLink to="/admin/coupons">Coupons</NavLink>
             </>
           )}
+          {role === 'owner' && <NewOrderAlert />}
           <span>{user.name}</span>
           <button
             className="link"

@@ -1,5 +1,5 @@
 """The database tables. Money is stored in paise (100 paise = 1 rupee)."""
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import ForeignKey, LargeBinary, String, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
@@ -39,6 +39,8 @@ class Restaurant(Base):
     reject_reason: Mapped[str] = mapped_column(String(300), server_default="")
     address: Mapped[str] = mapped_column(String(500), server_default="")
     phone: Mapped[str] = mapped_column(String(20), server_default="")
+    # The owner switches this off outside opening hours.
+    is_open: Mapped[bool] = mapped_column(default=True, server_default="true")
 
 
 class MenuItem(Base):
@@ -130,6 +132,9 @@ class Coupon(Base):
     maximum_paise: Mapped[int] = mapped_column(default=0)
     first_order_only: Mapped[bool] = mapped_column(default=False)
     active: Mapped[bool] = mapped_column(default=True)
+    once_per_customer: Mapped[bool] = mapped_column(default=False, server_default="false")
+    # The last day the code works. Empty means it does not expire.
+    expires_on: Mapped[date | None]
 
 
 class Photo(Base):
@@ -139,3 +144,14 @@ class Photo(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     data: Mapped[bytes] = mapped_column(LargeBinary)
+
+
+class OrderEvent(Base):
+    """When an order reached each status, for the tracking timeline."""
+
+    __tablename__ = "order_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"), index=True)
+    status: Mapped[str] = mapped_column(String(30))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())

@@ -1,3 +1,4 @@
+import { Loading } from '../components/Loading'
 import { EmptyState } from '../components/EmptyState'
 import { useToast } from '../toast-context'
 import { useEffect, useState } from 'react'
@@ -111,7 +112,7 @@ export function Restaurants() {
       </div>
 
       {error && <p className="down">{error}</p>}
-      {!data && !error && <p>Loading...</p>}
+      {!data && !error && <Loading grid cards={6} />}
       {data?.total === 0 &&
         (onlyFavourites ? (
           <EmptyState icon="♥" title="No favourites here yet" text="Tap the heart on a restaurant to save it.">
@@ -133,10 +134,10 @@ export function Restaurants() {
       <div className="grid">
         {data?.items.map((restaurant) => (
           <div key={restaurant.id} className="card-wrap">
-            <Link to={`/restaurants/${restaurant.id}`} className="card">
+            <Link to={`/restaurants/${restaurant.id}`} className={restaurant.is_open ? 'card' : 'card closed'}>
               <div className="photo">
                 <img src={restaurant.image_url} alt="" loading="lazy" />
-                <span className="time">{restaurant.delivery_minutes} min</span>
+                <span className="time">{restaurant.is_open ? `${restaurant.delivery_minutes} min` : 'Closed now'}</span>
               </div>
               <div className="body">
                 <div className="row">

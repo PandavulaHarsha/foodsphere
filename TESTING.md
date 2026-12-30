@@ -71,3 +71,11 @@ Restaurants are no longer pre-filled, so do cases 48 to 50 first.
 | 57 | Enter a wrong delivery code, then the right one | Wrong code is refused; right code shows "Delivered" | |
 | 58 | Type `/admin` while logged in as a customer | You are sent back to the home page | |
 | 59 | On either registration form, type letters or more than 10 digits in Phone, then try 9 digits | Only 10 digits can be typed; 9 digits is refused | |
+| 60 | In the cart, open "View all coupons" and press Apply on one | The list closes, the button shows "✓ Applied" and the bill shows the discount | |
+| 61 | Add a coupon with "Each customer can use it once", order with it, then try again | The second time says you have already used it | |
+| 62 | Add a coupon with yesterday as the last valid day | It is refused | |
+| 63 | Edit a coupon's message and amount | Customers see the new message and discount | |
+| 64 | Restaurant switches to "Closed" | Customers see "Closed now" and cannot add dishes | |
+| 65 | Keep the restaurant page open (click it once) and place an order as a customer | A sound and "New order received" within a few seconds | |
+| 66 | Open My orders during a delivery | The timeline shows each step reached, with its time | |
+| 67 | Open the site on a phone | The menu is at the bottom and nothing scrolls sideways | |

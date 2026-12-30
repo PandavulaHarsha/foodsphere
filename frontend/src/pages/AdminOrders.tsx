@@ -1,3 +1,4 @@
+import { Loading } from '../components/Loading'
 import { useSearchParams } from 'react-router-dom'
 import { EmptyState } from '../components/EmptyState'
 import { Pagination } from '../components/Pagination'
@@ -17,7 +18,7 @@ export function AdminOrders() {
           {error}
         </p>
       )}
-      {!data && !error && <p>Loading...</p>}
+      {!data && !error && <Loading />}
       {data?.total === 0 && <EmptyState icon="🧾" title="No orders yet" text="Customer orders appear here." />}
       {data?.items.map((order) => (
         <article key={order.id} className="order">

@@ -1,13 +1,15 @@
 """The shopping cart. A cart holds food from one restaurant only."""
+from datetime import date
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from .catalog import takes_orders
-from .coupons import apply_coupon
+from .coupons import apply_coupon, is_current
 from .database import get_db
-from .models import CartItem, MenuItem, Restaurant, User
+from .models import CartItem, Coupon, MenuItem, Restaurant, User
 from .security import current_customer
 
 router = APIRouter(prefix="/api/cart")
@@ -107,6 +109,31 @@ def get_cart(coupon: str = "", user: User = Depends(current_customer), db: Sessi
     return build_cart(db, user, coupon)
 
 
+class CartCoupon(BaseModel):
+    code: str
+    title: str
+    # What it would take off this cart, or the reason it cannot be used.
+    discount_paise: int
+    problem: str
+    expires_on: date | None
+
+
+@router.get("/coupons", response_model=list[CartCoupon])
+def cart_coupons(user: User = Depends(current_customer), db: Session = Depends(get_db)):
+    """Every current coupon, checked against this cart. The best one comes first."""
+    item_total = build_cart(db, user).item_total_paise
+    result = []
+    for coupon in db.scalars(select(Coupon).order_by(Coupon.code)):
+        if not is_current(coupon):
+            continue
+        discount, problem = apply_coupon(db, user, coupon.code, item_total)
+        result.append(
+            CartCoupon(code=coupon.code, title=coupon.title, discount_paise=discount, problem=problem,
+                       expires_on=coupon.expires_on)
+        )
+    return sorted(result, key=lambda c: -c.discount_paise)
+
+
 @router.put("/items/{menu_item_id}", response_model=CartOut)
 def set_item(
     menu_item_id: int,
@@ -120,6 +147,8 @@ def set_item(
     item = db.get(MenuItem, menu_item_id)
     if item is None or not takes_orders(db, item.restaurant_id):
         raise HTTPException(404, "Dish not found")
+    if not db.get(Restaurant, item.restaurant_id).is_open:
+        raise HTTPException(409, "This restaurant is closed right now")
     if not item.is_available:
         raise HTTPException(409, "This dish is not available right now")
     rows = cart_rows(db, user)

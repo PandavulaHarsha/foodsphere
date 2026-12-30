@@ -1,4 +1,5 @@
 """What the admin does: approve restaurants, manage coupons, and watch orders."""
+from datetime import date
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -6,10 +7,11 @@ from pydantic import BaseModel, Field, StringConstraints, model_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from .coupons import today
 from .database import get_db
 from .make_user import make_user
 from .models import Coupon, MenuItem, Order, Restaurant, User
-from .orders import OrderOut, order_out
+from .orders import OrderOut, order_out, set_status
 from .paging import paginate
 from .security import current_admin
 
@@ -150,17 +152,22 @@ class CouponOut(BaseModel):
     percent: int
     maximum_paise: int
     first_order_only: bool
+    once_per_customer: bool
+    expires_on: date | None
     active: bool
+    used: int = 0
+    discount_given_paise: int = 0
 
 
-class NewCoupon(BaseModel):
-    code: Annotated[str, StringConstraints(strip_whitespace=True, to_upper=True, pattern=r"^[A-Za-z0-9]{3,20}$")]
+class CouponDetails(BaseModel):
     title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=120)]
     minimum_paise: int = Field(ge=100, le=10_000_000)
     flat_paise: int = Field(0, ge=0, le=1_000_000)
     percent: int = Field(0, ge=0, le=90)
     maximum_paise: int = Field(0, ge=0, le=1_000_000)
     first_order_only: bool = False
+    once_per_customer: bool = False
+    expires_on: date | None = None
 
     @model_validator(mode="after")
     def one_kind_of_discount(self):
@@ -173,23 +180,52 @@ class NewCoupon(BaseModel):
         return self
 
 
-def coupon_out(coupon: Coupon) -> CouponOut:
-    return CouponOut.model_validate(coupon, from_attributes=True)
+class NewCoupon(CouponDetails):
+    code: Annotated[str, StringConstraints(strip_whitespace=True, to_upper=True, pattern=r"^[A-Za-z0-9]{3,20}$")]
+
+
+def coupon_out(db: Session, coupon: Coupon) -> CouponOut:
+    result = CouponOut.model_validate(coupon, from_attributes=True)
+    result.used, result.discount_given_paise = db.execute(
+        select(func.count(), func.coalesce(func.sum(Order.discount_paise), 0)).where(
+            Order.coupon_code == coupon.code, Order.status.not_in(["CANCELLED", "REJECTED"])
+        )
+    ).one()
+    return result
+
+
+def find_coupon(db: Session, code: str) -> Coupon:
+    coupon = db.get(Coupon, code)
+    if coupon is None:
+        raise HTTPException(404, "Coupon not found")
+    return coupon
 
 
 @router.get("/coupons", response_model=list[CouponOut])
 def coupons(db: Session = Depends(get_db)):
-    return [coupon_out(c) for c in db.scalars(select(Coupon).order_by(Coupon.code))]
+    return [coupon_out(db, c) for c in db.scalars(select(Coupon).order_by(Coupon.code))]
 
 
 @router.post("/coupons", response_model=CouponOut, status_code=201)
 def add_coupon(data: NewCoupon, db: Session = Depends(get_db)):
     if db.get(Coupon, data.code):
         raise HTTPException(409, "This code already exists")
+    if data.expires_on and data.expires_on < today():
+        raise HTTPException(422, "The expiry date is in the past")
     coupon = Coupon(**data.model_dump(), active=True)
     db.add(coupon)
     db.commit()
-    return coupon_out(coupon)
+    return coupon_out(db, coupon)
+
+
+@router.put("/coupons/{code}/details", response_model=CouponOut)
+def edit_coupon(code: str, data: CouponDetails, db: Session = Depends(get_db)):
+    """The code itself stays, and orders already placed keep their discount."""
+    coupon = find_coupon(db, code)
+    for field, value in data.model_dump().items():
+        setattr(coupon, field, value)
+    db.commit()
+    return coupon_out(db, coupon)
 
 
 class Active(BaseModel):
@@ -198,12 +234,10 @@ class Active(BaseModel):
 
 @router.put("/coupons/{code}", response_model=CouponOut)
 def switch_coupon(code: str, data: Active, db: Session = Depends(get_db)):
-    coupon = db.get(Coupon, code)
-    if coupon is None:
-        raise HTTPException(404, "Coupon not found")
+    coupon = find_coupon(db, code)
     coupon.active = data.active
     db.commit()
-    return coupon_out(coupon)
+    return coupon_out(db, coupon)
 
 
 class AdminOrder(OrderOut):
@@ -255,6 +289,7 @@ def decide_driver(driver_id: int, action: Literal["approve", "reject"], db: Sess
         # Their unfinished orders go back to the list for another driver.
         unfinished = select(Order).where(Order.driver_id == user.id, Order.status.in_(["READY", "OUT"]))
         for order in db.scalars(unfinished.with_for_update()):
-            order.driver_id, order.status = None, "READY"
+            order.driver_id = None
+            set_status(db, order, "READY")
     db.commit()
     return Driver.model_validate(user, from_attributes=True)

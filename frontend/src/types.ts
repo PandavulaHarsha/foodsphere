@@ -7,6 +7,7 @@ export type Restaurant = {
   image_url: string
   rating: number
   delivery_minutes: number
+  is_open: boolean
   matching_dishes: string[]
 }
 
@@ -63,6 +64,7 @@ export type Order = {
   driver_name: string
   driver_phone: string
   delivery_code: string
+  history: { status: string; at: string }[]
 }
 
 export const rupees = (paise: number) =>
@@ -77,7 +79,7 @@ export type OwnerOrders = Page<OwnerOrder> & {
 
 export type OwnerMenu = { restaurant_name: string; items: MenuItem[] }
 
-export type OwnerRestaurant = { name: string; status: string; reject_reason: string; dishes: number; image_url: string }
+export type OwnerRestaurant = { name: string; status: string; reject_reason: string; dishes: number; image_url: string; is_open: boolean }
 
 export type AdminSummary = {
   restaurants: Record<'pending' | 'approved' | 'rejected', number>
@@ -109,7 +111,11 @@ export type AdminCoupon = {
   percent: number
   maximum_paise: number
   first_order_only: boolean
+  once_per_customer: boolean
+  expires_on: string | null
   active: boolean
+  used: number
+  discount_given_paise: number
 }
 
 export type DriverOrder = Order & { customer_name: string; restaurant_address: string; restaurant_phone: string }
@@ -117,6 +123,17 @@ export type DriverOrder = Order & { customer_name: string; restaurant_address: s
 export type DriverOrders = Page<DriverOrder> & { counts: Record<'available' | 'mine' | 'done', number> }
 
 export type Driver = { id: number; name: string; email: string; phone: string; status: string }
+
+export type CartCoupon = {
+  code: string
+  title: string
+  discount_paise: number
+  problem: string
+  expires_on: string | null
+}
+
+export const shortDate = (day: string) =>
+  new Date(`${day}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
 
 export const PAYMENTS: Record<string, string> = {
   DEMO_UPI: 'UPI',

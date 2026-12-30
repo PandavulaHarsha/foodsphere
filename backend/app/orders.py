@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from .cart import CartOut, build_cart, cart_rows, lock_user
 from .catalog import takes_orders
 from .database import get_db
-from .models import CartItem, MenuItem, Order, OrderItem, Restaurant, Review, User
+from .models import CartItem, MenuItem, Order, OrderEvent, OrderItem, Restaurant, Review, User
 from .paging import paginate
 from .security import current_customer
 
@@ -33,6 +33,12 @@ def current_status(order: Order) -> str:
     return STATUS_NAMES[order.status]
 
 
+def set_status(db: Session, order: Order, status: str) -> None:
+    """Every change of status goes through here, so the timeline is complete."""
+    order.status = status
+    db.add(OrderEvent(order_id=order.id, status=status))
+
+
 class Checkout(BaseModel):
     address: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=500)]
     payment_method: Literal["DEMO_UPI", "DEMO_CARD", "CASH"] = "DEMO_UPI"
@@ -44,6 +50,11 @@ class OrderLine(BaseModel):
     name: str
     price_paise: int
     quantity: int
+
+
+class Event(BaseModel):
+    status: str
+    at: datetime
 
 
 class OrderOut(BaseModel):
@@ -65,13 +76,16 @@ class OrderOut(BaseModel):
     driver_phone: str
     # Filled in only for the customer who placed the order.
     delivery_code: str
+    history: list[Event]
 
 
 def order_out(db: Session, order: Order, for_customer: bool = False) -> OrderOut:
     lines = db.scalars(select(OrderItem).where(OrderItem.order_id == order.id).order_by(OrderItem.id))
     driver = db.get(User, order.driver_id) if order.driver_id else None
     show_code = for_customer and order.status not in ["DELIVERED", "CANCELLED", "REJECTED"]
+    events = db.scalars(select(OrderEvent).where(OrderEvent.order_id == order.id).order_by(OrderEvent.id))
     return OrderOut(
+        history=[Event(status=STATUS_NAMES[e.status], at=e.created_at.replace(tzinfo=timezone.utc)) for e in events],
         driver_name=driver.name if driver else "",
         driver_phone=driver.phone if driver else "",
         delivery_code=order.delivery_code if show_code else "",
@@ -102,6 +116,8 @@ def place_order(data: Checkout, user: User = Depends(current_customer), db: Sess
         raise HTTPException(409, "A dish in your cart is no longer available. Please remove it.")
     if not takes_orders(db, rows[0][1].restaurant_id):
         raise HTTPException(409, "This restaurant is not taking orders right now")
+    if not db.get(Restaurant, rows[0][1].restaurant_id).is_open:
+        raise HTTPException(409, "This restaurant is closed right now")
     cart = build_cart(db, user, data.coupon)
     if cart.coupon_error:
         raise HTTPException(409, cart.coupon_error)
@@ -121,6 +137,7 @@ def place_order(data: Checkout, user: User = Depends(current_customer), db: Sess
     )
     db.add(order)
     db.flush()
+    set_status(db, order, "PLACED")
     for line, item in rows:
         db.add(
             OrderItem(
@@ -171,7 +188,7 @@ def cancel_order(order_id: int, user: User = Depends(current_customer), db: Sess
     order = own_order(db, user, order_id, lock=True)
     if order.status != "PLACED":
         raise HTTPException(409, "This order can no longer be cancelled")
-    order.status = "CANCELLED"
+    set_status(db, order, "CANCELLED")
     db.commit()
     return order_out(db, order, for_customer=True)
 

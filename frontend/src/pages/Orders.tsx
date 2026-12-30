@@ -1,3 +1,4 @@
+import { Loading } from '../components/Loading'
 import { EmptyState } from '../components/EmptyState'
 import { useToast } from '../toast-context'
 import { useState } from 'react'
@@ -6,10 +7,9 @@ import { api, ApiError } from '../api'
 import { useCart } from '../cart-context'
 import { Pagination } from '../components/Pagination'
 import { RateOrder } from '../components/RateOrder'
+import { Timeline } from '../components/Timeline'
 import { PAYMENTS, rupees, type Order, type Page } from '../types'
 import { useLoad } from '../useLoad'
-
-const STEPS = ['Placed', 'Preparing', 'Ready for pickup', 'Out for delivery', 'Delivered']
 
 export function Orders() {
   const [params, setParams] = useSearchParams()
@@ -66,7 +66,7 @@ export function Orders() {
           {problem || error}
         </p>
       )}
-      {!data && !error && <p>Loading...</p>}
+      {!data && !error && <Loading />}
       {result?.total === 0 && (
         <EmptyState icon="🧾" title="No orders yet" text="Your orders will appear here once you place one.">
           <Link to="/" className="button">
@@ -89,19 +89,7 @@ export function Orders() {
             Order {order.id} · {new Date(order.created_at).toLocaleString('en-IN')} ·{' '}
             {PAYMENTS[order.payment_method] ?? 'Paid online'}
           </p>
-          {order.status === 'Cancelled' || order.status === 'Rejected' ? (
-            <p className="down">
-              {order.status === 'Rejected' ? 'The restaurant could not take this order' : 'Cancelled'}
-            </p>
-          ) : (
-            <ol className="steps" aria-label={`Status: ${order.status}`}>
-              {STEPS.map((step, index) => (
-                <li key={step} className={index <= STEPS.indexOf(order.status) ? 'done' : ''}>
-                  {step}
-                </li>
-              ))}
-            </ol>
-          )}
+          <Timeline order={order} />
           {order.driver_name && order.status !== 'Delivered' && (
             <p>
               <strong>{order.driver_name}</strong> is your delivery partner ·{' '}

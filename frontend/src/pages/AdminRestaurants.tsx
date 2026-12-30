@@ -1,3 +1,4 @@
+import { Loading } from '../components/Loading'
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../api'
@@ -164,7 +165,7 @@ export function AdminRestaurants() {
           {list.error}
         </p>
       )}
-      {!list.data && !list.error && <p>Loading...</p>}
+      {!list.data && !list.error && <Loading />}
       {list.data?.items.length === 0 && <EmptyState icon="🏪" title="Nothing here" text={tab.empty} />}
       {list.data?.items.map((restaurant) => (
         <Card key={restaurant.id} restaurant={restaurant} onChange={changed} />

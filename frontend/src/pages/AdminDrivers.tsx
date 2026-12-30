@@ -1,3 +1,4 @@
+import { Loading } from '../components/Loading'
 import { useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../api'
 import { EmptyState } from '../components/EmptyState'
@@ -47,7 +48,7 @@ export function AdminDrivers() {
           {error}
         </p>
       )}
-      {!data && !error && <p>Loading...</p>}
+      {!data && !error && <Loading />}
       {data?.length === 0 && <EmptyState icon="🛵" title="Nobody here" text="Delivery partner requests appear here." />}
       {data?.map((driver) => (
         <article key={driver.id} className="order">

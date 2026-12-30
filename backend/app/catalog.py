@@ -37,6 +37,7 @@ class RestaurantOut(BaseModel):
     image_url: str
     rating: float
     delivery_minutes: int
+    is_open: bool
     matching_dishes: list[str] = []
     starting_price_paise: int = 0
 
