@@ -14,8 +14,9 @@ def _recent(email: str) -> list[float]:
     return [at for at in _failures.get(email, []) if at > cutoff]
 
 
-def check(email: str) -> None:
-    if len(_recent(email)) >= MAX_FAILURES:
+def check(key: str) -> None:
+    """The key is an email for logging in, or an order for its delivery code."""
+    if len(_recent(key)) >= MAX_FAILURES:
         raise HTTPException(429, "Too many wrong attempts. Please try again in 15 minutes.")
 
 

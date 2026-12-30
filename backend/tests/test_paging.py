@@ -1,6 +1,7 @@
 import pytest
 
 from app.database import SessionLocal
+from conftest import give_owner
 from app.models import MenuItem, Restaurant
 
 
@@ -19,6 +20,7 @@ def many():
             )
             db.add(restaurant)
             db.flush()
+            give_owner(db, restaurant.id, f"owner{number}@example.com")
             db.add(
                 MenuItem(
                     restaurant_id=restaurant.id,

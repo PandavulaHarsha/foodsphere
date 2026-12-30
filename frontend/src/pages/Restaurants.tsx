@@ -117,6 +117,8 @@ export function Restaurants() {
           <EmptyState icon="♥" title="No favourites here yet" text="Tap the heart on a restaurant to save it.">
             <button onClick={() => setParams({})}>See all restaurants</button>
           </EmptyState>
+        ) : !search && !category ? (
+          <EmptyState icon="🍽️" title="Restaurants are joining soon" text="Please check back in a little while." />
         ) : (
           <EmptyState icon="🔍" title="No restaurants found" text="Try a different dish, name or category.">
             <button onClick={() => setParams({})}>Clear search and filters</button>

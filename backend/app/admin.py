@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from .database import get_db
 from .make_user import make_user
 from .models import Coupon, MenuItem, Order, Restaurant, User
-from .orders import OrderOut, database_time, order_out
+from .orders import OrderOut, order_out
 from .paging import paginate
 from .security import current_admin
 
@@ -22,6 +22,7 @@ Status = Literal["pending", "approved", "rejected"]
 class Summary(BaseModel):
     restaurants: dict[str, int]
     customers: int
+    drivers: dict[str, int]
     orders: int
     # Cancelled and rejected orders are left out.
     order_value_paise: int
@@ -30,6 +31,9 @@ class Summary(BaseModel):
 @router.get("/summary", response_model=Summary)
 def summary(db: Session = Depends(get_db)):
     per_status = dict(db.execute(select(Restaurant.status, func.count()).group_by(Restaurant.status)).all())
+    drivers = dict(
+        db.execute(select(User.status, func.count()).where(User.role == "driver").group_by(User.status)).all()
+    )
     orders, value = db.execute(
         select(func.count(), func.coalesce(func.sum(Order.total_paise), 0)).where(
             Order.status.not_in(["CANCELLED", "REJECTED"])
@@ -38,6 +42,7 @@ def summary(db: Session = Depends(get_db)):
     return Summary(
         restaurants={name: per_status.get(name, 0) for name in ["pending", "approved", "rejected"]},
         customers=db.scalar(select(func.count()).where(User.role == "customer")),
+        drivers={name: drivers.get(name, 0) for name in ["pending", "approved", "rejected"]},
         orders=orders,
         order_value_paise=value,
     )
@@ -218,10 +223,38 @@ def orders(
     page_size: int = Query(10, ge=1, le=50),
     db: Session = Depends(get_db),
 ):
-    now = database_time(db)
     rows, total, pages = paginate(db, select(Order).order_by(Order.id.desc()), page, page_size)
     items = [
-        AdminOrder(**order_out(db, order, now).model_dump(), customer_name=db.get(User, order.user_id).name)
+        AdminOrder(**order_out(db, order).model_dump(), customer_name=db.get(User, order.user_id).name)
         for order in rows
     ]
     return OrderPage(items=items, total=total, page=page, pages=pages)
+
+
+class Driver(BaseModel):
+    id: int
+    name: str
+    email: str
+    phone: str
+    status: str
+
+
+@router.get("/drivers", response_model=list[Driver])
+def drivers(status: Status = "pending", db: Session = Depends(get_db)):
+    query = select(User).where(User.role == "driver", User.status == status).order_by(User.id.desc()).limit(100)
+    return [Driver.model_validate(user, from_attributes=True) for user in db.scalars(query)]
+
+
+@router.post("/drivers/{driver_id}/{action}", response_model=Driver)
+def decide_driver(driver_id: int, action: Literal["approve", "reject"], db: Session = Depends(get_db)):
+    user = db.get(User, driver_id, with_for_update=True)
+    if user is None or user.role != "driver":
+        raise HTTPException(404, "Delivery partner not found")
+    user.status = "approved" if action == "approve" else "rejected"
+    if user.status == "rejected":
+        # Their unfinished orders go back to the list for another driver.
+        unfinished = select(Order).where(Order.driver_id == user.id, Order.status.in_(["READY", "OUT"]))
+        for order in db.scalars(unfinished.with_for_update()):
+            order.driver_id, order.status = None, "READY"
+    db.commit()
+    return Driver.model_validate(user, from_attributes=True)

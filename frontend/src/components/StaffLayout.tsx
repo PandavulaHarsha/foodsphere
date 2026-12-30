@@ -5,7 +5,7 @@ import { ApprovalNotice } from './ApprovalNotice'
 import { homeFor } from '../roles'
 import { useToast } from '../toast-context'
 
-// The frame for restaurant owners and admins. Anyone else is sent to their own pages.
+// The frame for restaurant owners, delivery partners and admins. Anyone else is sent to their own pages.
 export function StaffLayout({ role }: { role: Exclude<Role, 'customer'> }) {
   const { user, signOut } = useAuth()
   const toast = useToast()
@@ -17,7 +17,7 @@ export function StaffLayout({ role }: { role: Exclude<Role, 'customer'> }) {
     <>
       <header>
         <Link to={homeFor(role)} className="brand">
-          FoodSphere <small>{role === 'owner' ? 'Restaurant' : 'Admin'}</small>
+          FoodSphere <small>{{ owner: 'Restaurant', driver: 'Delivery', admin: 'Admin' }[role]}</small>
         </Link>
         <nav>
           {role === 'owner' && (
@@ -33,6 +33,7 @@ export function StaffLayout({ role }: { role: Exclude<Role, 'customer'> }) {
               <NavLink to="/admin" end>
                 Restaurants
               </NavLink>
+              <NavLink to="/admin/drivers">Delivery partners</NavLink>
               <NavLink to="/admin/orders">Orders</NavLink>
               <NavLink to="/admin/coupons">Coupons</NavLink>
             </>

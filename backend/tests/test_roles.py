@@ -1,11 +1,7 @@
 import pytest
-from sqlalchemy import select
 
 from app import limiter
-from app.database import SessionLocal
 from app.make_user import make_user
-from app.models import MenuItem, Restaurant
-from app.seed import seed
 
 PASSWORD = "test-password-1"
 ADDRESS = {"address": "12 MG Road, Hyderabad"}
@@ -22,8 +18,7 @@ def headers(client, email):
 
 @pytest.fixture
 def owner(client, menu):
-    make_user("owner", "owner@example.com", "Meena", PASSWORD, "Spice House")
-    return headers(client, "owner@example.com")
+    return headers(client, "spice@example.com")
 
 
 @pytest.fixture
@@ -60,17 +55,18 @@ def test_only_owners_use_owner_pages(client, menu, auth, admin, path):
     assert client.get(path, headers=admin).status_code == 403
 
 
-def test_owner_moves_an_order_to_delivered(client, menu, auth, owner):
+def test_owner_moves_an_order_to_ready(client, menu, auth, owner):
     placed = order(client, auth, menu["Paneer Tikka"])
     assert placed["status"] == "Placed"
     waiting = client.get("/api/owner/orders", headers=owner).json()
     assert waiting["counts"] == {"new": 1, "active": 0, "past": 0}
     assert waiting["items"][0]["customer_name"] == "Ravi"
 
-    assert act(client, owner, placed["id"], "deliver").status_code == 409
-    for action, status in [("accept", "Preparing"), ("dispatch", "Out for delivery"), ("deliver", "Delivered")]:
+    assert act(client, owner, placed["id"], "ready").status_code == 409
+    for action, status in [("accept", "Preparing"), ("ready", "Ready for pickup")]:
         assert act(client, owner, placed["id"], action).json()["status"] == status
-    assert client.get("/api/orders", headers=auth).json()["items"][0]["status"] == "Delivered"
+    assert act(client, owner, placed["id"], "deliver").status_code == 422
+    assert client.get("/api/orders", headers=auth).json()["items"][0]["status"] == "Ready for pickup"
 
 
 def test_customer_cannot_cancel_after_the_restaurant_accepts(client, menu, auth, owner):
@@ -124,7 +120,7 @@ def test_owner_adds_a_dish(client, menu, owner):
     [
         ("owner", "new@example.com", PASSWORD, "Nowhere"),
         ("owner", "new@example.com", PASSWORD, "Spice House"),
-        ("admin", "owner@example.com", PASSWORD, ""),
+        ("admin", "spice@example.com", PASSWORD, ""),
         ("admin", "new@example.com", "short", ""),
     ],
 )
@@ -149,14 +145,3 @@ def test_a_right_password_resets_the_count(client, auth):
     assert log_in(client, "ravi@example.com").status_code == 200
 
 
-def test_loading_sample_data_again_keeps_owner_changes():
-    seed()
-    with SessionLocal() as db:
-        item = db.scalar(select(MenuItem).order_by(MenuItem.id).limit(1))
-        item.price_paise, item_id = 12345, item.id
-        db.commit()
-    seed()
-
-    with SessionLocal() as db:
-        assert db.get(MenuItem, item_id).price_paise == 12345
-        assert len(db.scalars(select(Restaurant)).all()) == 30

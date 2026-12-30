@@ -1,12 +1,9 @@
-from datetime import timedelta
-
 import pytest
 from sqlalchemy import update
 
 from app.cart import bill
 from app.database import SessionLocal
 from app.models import MenuItem, Order
-from app.orders import status_for
 
 ADDRESS = {"address": "12 MG Road, Hyderabad"}
 
@@ -109,14 +106,6 @@ def test_checkout_needs_a_real_address(client, auth, menu):
 
 
 @pytest.mark.parametrize(
-    "seconds, status",
-    [(-1, "Placed"), (0, "Placed"), (59, "Placed"), (60, "Preparing"), (180, "Out for delivery"), (360, "Delivered")],
-)
-def test_order_status_moves_with_time(seconds, status):
-    assert status_for(timedelta(seconds=seconds)) == status
-
-
-@pytest.mark.parametrize(
     "item_total, expected",
     [(0, (0, 0, 0)), (19900, (4000, 995, 24895)), (49999, (4000, 2500, 56499)), (50000, (0, 2500, 52500))],
 )
@@ -156,7 +145,7 @@ def test_cancel_only_while_placed(client, auth, menu):
 
     second = order_margherita(client, auth, menu).json()["id"]
     with SessionLocal() as db:
-        db.execute(update(Order).where(Order.id == second).values(created_at=Order.created_at - timedelta(minutes=2)))
+        db.execute(update(Order).where(Order.id == second).values(status="ACCEPTED"))
         db.commit()
     assert client.post(f"/api/orders/{second}/cancel", headers=auth).status_code == 409
 
@@ -188,7 +177,7 @@ def test_cannot_cancel_or_reorder_someone_elses_order(client, auth, menu):
 def delivered_order(client, auth, menu):
     order_id = order_margherita(client, auth, menu).json()["id"]
     with SessionLocal() as db:
-        db.execute(update(Order).where(Order.id == order_id).values(created_at=Order.created_at - timedelta(minutes=7)))
+        db.execute(update(Order).where(Order.id == order_id).values(status="DELIVERED"))
         db.commit()
     return order_id
 

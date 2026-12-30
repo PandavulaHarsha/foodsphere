@@ -1,13 +1,15 @@
 """Checkout with a dummy payment, past orders, cancel and reorder."""
-from datetime import datetime, timedelta, timezone
+import secrets
+from datetime import datetime, timezone
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, StringConstraints
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from .cart import CartOut, build_cart, cart_rows, lock_user
+from .catalog import takes_orders
 from .database import get_db
 from .models import CartItem, MenuItem, Order, OrderItem, Restaurant, Review, User
 from .paging import paginate
@@ -15,33 +17,19 @@ from .security import current_customer
 
 router = APIRouter(prefix="/api/orders")
 
-# The words people see for each stored status.
+# The words people see for each stored status. A person moves an order from one to the next.
 STATUS_NAMES = {
     "PLACED": "Placed",
     "ACCEPTED": "Preparing",
+    "READY": "Ready for pickup",
     "OUT": "Out for delivery",
     "DELIVERED": "Delivered",
     "CANCELLED": "Cancelled",
     "REJECTED": "Rejected",
 }
 
-# A restaurant with an owner account changes the status by hand. The others have nobody
-# to do that, so their orders are stored as "AUTO" and move forward with time.
-STATUS_AFTER = [
-    (timedelta(minutes=6), "Delivered"),
-    (timedelta(minutes=3), "Out for delivery"),
-    (timedelta(minutes=1), "Preparing"),
-    (timedelta(), "Placed"),
-]
 
-
-def status_for(age: timedelta) -> str:
-    return next((name for after, name in STATUS_AFTER if age >= after), "Placed")
-
-
-def current_status(order: Order, now: datetime) -> str:
-    if order.status == "AUTO":
-        return status_for(now - order.created_at)
+def current_status(order: Order) -> str:
     return STATUS_NAMES[order.status]
 
 
@@ -73,14 +61,23 @@ class OrderOut(BaseModel):
     payment_method: str
     created_at: datetime
     items: list[OrderLine]
+    driver_name: str
+    driver_phone: str
+    # Filled in only for the customer who placed the order.
+    delivery_code: str
 
 
-def order_out(db: Session, order: Order, now: datetime) -> OrderOut:
+def order_out(db: Session, order: Order, for_customer: bool = False) -> OrderOut:
     lines = db.scalars(select(OrderItem).where(OrderItem.order_id == order.id).order_by(OrderItem.id))
+    driver = db.get(User, order.driver_id) if order.driver_id else None
+    show_code = for_customer and order.status not in ["DELIVERED", "CANCELLED", "REJECTED"]
     return OrderOut(
+        driver_name=driver.name if driver else "",
+        driver_phone=driver.phone if driver else "",
+        delivery_code=order.delivery_code if show_code else "",
         id=order.id,
         restaurant_name=db.get(Restaurant, order.restaurant_id).name,
-        status=current_status(order, now),
+        status=current_status(order),
         item_total_paise=order.item_total_paise,
         delivery_fee_paise=order.delivery_fee_paise,
         tax_paise=order.tax_paise,
@@ -95,10 +92,6 @@ def order_out(db: Session, order: Order, now: datetime) -> OrderOut:
     )
 
 
-def database_time(db: Session) -> datetime:
-    return db.scalar(select(func.localtimestamp()))
-
-
 @router.post("", response_model=OrderOut, status_code=201)
 def place_order(data: Checkout, user: User = Depends(current_customer), db: Session = Depends(get_db)):
     lock_user(db, user)
@@ -107,7 +100,7 @@ def place_order(data: Checkout, user: User = Depends(current_customer), db: Sess
         raise HTTPException(400, "Your cart is empty")
     if not all(item.is_available for _, item in rows):
         raise HTTPException(409, "A dish in your cart is no longer available. Please remove it.")
-    if db.get(Restaurant, rows[0][1].restaurant_id).status != "approved":
+    if not takes_orders(db, rows[0][1].restaurant_id):
         raise HTTPException(409, "This restaurant is not taking orders right now")
     cart = build_cart(db, user, data.coupon)
     if cart.coupon_error:
@@ -121,7 +114,8 @@ def place_order(data: Checkout, user: User = Depends(current_customer), db: Sess
         total_paise=cart.total_paise,
         coupon_code=cart.coupon_code,
         discount_paise=cart.discount_paise,
-        status="PLACED" if db.scalar(select(User.id).where(User.restaurant_id == cart.restaurant_id)) else "AUTO",
+        status="PLACED",
+        delivery_code=f"{secrets.randbelow(10000):04d}",
         address=data.address,
         payment_method=data.payment_method,
     )
@@ -141,7 +135,7 @@ def place_order(data: Checkout, user: User = Depends(current_customer), db: Sess
     if data.save_address:
         user.address = data.address
     db.commit()
-    return order_out(db, order, database_time(db))
+    return order_out(db, order, for_customer=True)
 
 
 class OrderPage(BaseModel):
@@ -158,10 +152,9 @@ def my_orders(
     user: User = Depends(current_customer),
     db: Session = Depends(get_db),
 ):
-    now = database_time(db)
     query = select(Order).where(Order.user_id == user.id).order_by(Order.id.desc())
     orders, total, pages = paginate(db, query, page, page_size)
-    return OrderPage(items=[order_out(db, order, now) for order in orders], total=total, page=page, pages=pages)
+    return OrderPage(items=[order_out(db, order, for_customer=True) for order in orders], total=total, page=page, pages=pages)
 
 
 def own_order(db: Session, user: User, order_id: int, lock: bool = False) -> Order:
@@ -176,12 +169,11 @@ def own_order(db: Session, user: User, order_id: int, lock: bool = False) -> Ord
 def cancel_order(order_id: int, user: User = Depends(current_customer), db: Session = Depends(get_db)):
     lock_user(db, user)
     order = own_order(db, user, order_id, lock=True)
-    now = database_time(db)
-    if current_status(order, now) != "Placed":
+    if order.status != "PLACED":
         raise HTTPException(409, "This order can no longer be cancelled")
     order.status = "CANCELLED"
     db.commit()
-    return order_out(db, order, now)
+    return order_out(db, order, for_customer=True)
 
 
 @router.post("/{order_id}/reorder", response_model=CartOut)
@@ -215,8 +207,7 @@ def review_order(order_id: int, data: NewReview, user: User = Depends(current_cu
     """One review for each delivered order."""
     lock_user(db, user)
     order = own_order(db, user, order_id)
-    now = database_time(db)
-    if current_status(order, now) != "Delivered":
+    if order.status != "DELIVERED":
         raise HTTPException(409, "You can rate an order after it is delivered")
     if db.scalar(select(Review.id).where(Review.order_id == order.id)):
         raise HTTPException(409, "You have already rated this order")
@@ -232,4 +223,4 @@ def review_order(order_id: int, data: NewReview, user: User = Depends(current_cu
         )
     )
     db.commit()
-    return order_out(db, order, now)
+    return order_out(db, order, for_customer=True)

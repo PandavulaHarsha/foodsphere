@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from 'react'
-import { api, ApiError } from '../api'
+import { api, ApiError, uploadPhoto } from '../api'
+import { PhotoPicker } from '../components/PhotoPicker'
 import { useToast } from '../toast-context'
-import { rupees, type MenuItem, type OwnerMenu as Menu } from '../types'
+import { rupees, type MenuItem, type OwnerMenu as Menu, type OwnerRestaurant } from '../types'
 import { useLoad } from '../useLoad'
 
 function DishForm({ dish, onDone, onCancel }: { dish?: MenuItem; onDone: () => void; onCancel: () => void }) {
   const toast = useToast()
   const [busy, setBusy] = useState(false)
+  const [photo, setPhoto] = useState<File | null>(null)
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -21,8 +23,14 @@ function DishForm({ dish, onDone, onCancel }: { dish?: MenuItem; onDone: () => v
     }
     setBusy(true)
     try {
-      await api(dish ? `/owner/menu/${dish.id}` : '/owner/menu', body, dish ? 'PUT' : 'POST')
-      toast(dish ? 'Dish saved' : 'Dish added to your menu')
+      const saved = await api<MenuItem>(dish ? `/owner/menu/${dish.id}` : '/owner/menu', body, dish ? 'PUT' : 'POST')
+      // The dish is saved first, so a bad picture does not lose what was typed.
+      try {
+        if (photo) await uploadPhoto(`/owner/menu/${saved.id}/photo`, photo)
+        toast(dish ? 'Dish saved' : 'Dish added to your menu')
+      } catch (problem) {
+        toast(`Dish saved without the new photo. ${(problem as ApiError).message}`, 'error')
+      }
       onDone()
     } catch (problem) {
       toast((problem as ApiError).message, 'error')
@@ -37,6 +45,7 @@ function DishForm({ dish, onDone, onCancel }: { dish?: MenuItem; onDone: () => v
         Dish name
         <input name="name" required maxLength={100} defaultValue={dish?.name} />
       </label>
+      <PhotoPicker label="Photo" current={dish?.image_url} onPick={setPhoto} />
       <label>
         Description
         <textarea name="description" rows={2} maxLength={300} defaultValue={dish?.description} />
@@ -68,6 +77,43 @@ function DishForm({ dish, onDone, onCancel }: { dish?: MenuItem; onDone: () => v
         </button>
       </div>
     </form>
+  )
+}
+
+function CoverPhoto() {
+  const { data, refresh } = useLoad<OwnerRestaurant>('/owner/restaurant')
+  const toast = useToast()
+  const [photo, setPhoto] = useState<File | null>(null)
+  const [busy, setBusy] = useState(false)
+  // Changed after saving, which empties the file box.
+  const [round, setRound] = useState(0)
+
+  const save = async () => {
+    if (!photo) return
+    setBusy(true)
+    try {
+      await uploadPhoto('/owner/restaurant/photo', photo)
+      toast('Restaurant photo saved')
+      setPhoto(null)
+      setRound(round + 1)
+      refresh()
+    } catch (problem) {
+      toast((problem as ApiError).message, 'error')
+    }
+    setBusy(false)
+  }
+
+  if (!data) return null
+
+  return (
+    <div className="order">
+      <PhotoPicker key={round} label="Restaurant photo" current={data.image_url} onPick={setPhoto} />
+      {photo && (
+        <button disabled={busy} onClick={save}>
+          {busy ? 'Saving...' : 'Save photo'}
+        </button>
+      )}
+    </div>
   )
 }
 
@@ -107,12 +153,14 @@ export function OwnerMenu() {
         </p>
       )}
       {!data && !error && <p>Loading...</p>}
+      <CoverPhoto />
       {editing === 'new' && <DishForm onDone={done} onCancel={() => setEditing(null)} />}
       {data?.items.map((dish) =>
         editing === dish.id ? (
           <DishForm key={dish.id} dish={dish} onDone={done} onCancel={() => setEditing(null)} />
         ) : (
           <article key={dish.id} className="order">
+            <img className="thumb" src={dish.image_url} alt="" />
             <div className="row">
               <h3>{dish.name}</h3>
               <strong>{rupees(dish.price_paise)}</strong>

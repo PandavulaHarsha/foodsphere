@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../api'
 import { EmptyState } from '../components/EmptyState'
 import { Pagination } from '../components/Pagination'
@@ -118,6 +118,11 @@ export function AdminRestaurants() {
   return (
     <div className="narrow">
       <h1>Dashboard</h1>
+      {!!totals.data?.drivers.pending && (
+        <p className="notice">
+          <Link to="/admin/drivers">Delivery partners waiting for approval: {totals.data.drivers.pending}</Link>
+        </p>
+      )}
       {totals.data && (
         <div className="stats">
           <p>

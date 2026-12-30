@@ -60,6 +60,9 @@ export type Order = {
   payment_method: string
   created_at: string
   items: { name: string; price_paise: number; quantity: number }[]
+  driver_name: string
+  driver_phone: string
+  delivery_code: string
 }
 
 export const rupees = (paise: number) =>
@@ -74,11 +77,12 @@ export type OwnerOrders = Page<OwnerOrder> & {
 
 export type OwnerMenu = { restaurant_name: string; items: MenuItem[] }
 
-export type OwnerRestaurant = { name: string; status: string; reject_reason: string; dishes: number }
+export type OwnerRestaurant = { name: string; status: string; reject_reason: string; dishes: number; image_url: string }
 
 export type AdminSummary = {
   restaurants: Record<'pending' | 'approved' | 'rejected', number>
   customers: number
+  drivers: Record<'pending' | 'approved' | 'rejected', number>
   orders: number
   order_value_paise: number
 }
@@ -107,6 +111,12 @@ export type AdminCoupon = {
   first_order_only: boolean
   active: boolean
 }
+
+export type DriverOrder = Order & { customer_name: string; restaurant_address: string; restaurant_phone: string }
+
+export type DriverOrders = Page<DriverOrder> & { counts: Record<'available' | 'mine' | 'done', number> }
+
+export type Driver = { id: number; name: string; email: string; phone: string; status: string }
 
 export const PAYMENTS: Record<string, string> = {
   DEMO_UPI: 'UPI',

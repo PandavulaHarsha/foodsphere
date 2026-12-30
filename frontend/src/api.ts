@@ -1,4 +1,4 @@
-export type Role = 'customer' | 'owner' | 'admin'
+export type Role = 'customer' | 'owner' | 'driver' | 'admin'
 export type User = { id: number; name: string; email: string; address: string; role: Role }
 export type Session = { token: string; user: User }
 
@@ -30,16 +30,24 @@ export async function api<T>(path: string, body?: unknown, method = body === und
   const headers: Record<string, string> = {}
   const token = getToken()
   if (token) headers.Authorization = `Bearer ${token}`
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  // A file goes as it is; the browser then writes the right header itself.
+  const isFile = body instanceof FormData
+  if (body !== undefined && !isFile) headers['Content-Type'] = 'application/json'
 
   const response = await fetch(`/api${path}`, {
     method,
     headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: isFile ? body : body === undefined ? undefined : JSON.stringify(body),
   }).catch(() => {
     throw new ApiError(0, 'Cannot reach the server. Please try again.')
   })
   const data = await response.json().catch(() => null)
   if (!response.ok) throw new ApiError(response.status, errorMessage(data?.detail))
   return data as T
+}
+
+export function uploadPhoto<T>(path: string, file: File) {
+  const form = new FormData()
+  form.append('file', file)
+  return api<T>(path, form)
 }

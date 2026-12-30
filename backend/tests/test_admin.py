@@ -1,7 +1,9 @@
 import pytest
 
 from app import limiter
+from app.database import SessionLocal
 from app.make_user import make_user
+from app.models import Restaurant
 
 PASSWORD = "test-password-1"
 ADDRESS = {"address": "12 MG Road, Hyderabad"}
@@ -118,7 +120,11 @@ def test_only_admins_use_admin_pages(client, auth, partner, path):
     assert client.get(f"/api/admin/{path}", headers=partner).status_code == 403
 
 
-def test_admin_gives_a_restaurant_an_owner_login(client, admin, menu):
+def test_admin_gives_a_restaurant_an_owner_login(client, admin):
+    with SessionLocal() as db:
+        db.add(Restaurant(name="Spice House", description="Test", image_url="/x.jpg", rating=4, delivery_minutes=30))
+        db.commit()
+    assert shown(client) == []
     target = client.get("/api/admin/restaurants", params={"status": "approved", "q": "spice"}, headers=admin)
     url = f"/api/admin/restaurants/{target.json()['items'][0]['id']}/owner"
     owner = {"name": "Meena", "email": "meena@example.com", "password": PASSWORD}

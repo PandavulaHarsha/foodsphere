@@ -19,7 +19,7 @@ Use made-up details and a password you do not use anywhere else.
 | 12 | Repeat and choose "Empty and add" | Cart holds only the new dish | |
 | 13 | Checkout with an empty or very short address | The form refuses it | |
 | 14 | Enter an address and press "Place order" | Order appears in My Orders, cart is empty | |
-| 15 | Keep My Orders open for 6 minutes | Placed, Preparing, Out for delivery, Delivered | |
+| 15 | Keep My Orders open while the restaurant and delivery partner work on the order | Status follows their clicks: Placed, Preparing, Ready for pickup, Out for delivery, Delivered | |
 | 16 | Log in as a second new user | No orders and an empty cart | |
 | 17 | Open on a narrow window or phone | No sideways scrolling | |
 | 18 | Stop the database (`docker stop foodsphere-db`), use the app, start it again | An error message, no blank page, then it works again | |
@@ -27,8 +27,8 @@ Use made-up details and a password you do not use anywhere else.
 | 20 | Sort by rating, delivery time and price | The order of restaurants matches the choice | |
 | 21 | Check the bill with items under Rs 500, then Rs 500 or more | Delivery Rs 40, then Free; tax is 5% of the item total | |
 | 22 | Order with each payment choice | My Orders shows the chosen one | |
-| 23 | Cancel an order within 1 minute (two presses) | Status shows "Cancelled" | |
-| 24 | Wait more than 1 minute after ordering | "Cancel order" is gone | |
+| 23 | Cancel an order before the restaurant accepts it (two presses) | Status shows "Cancelled" | |
+| 24 | Let the restaurant accept, then look at the order | "Cancel order" is gone | |
 | 25 | Press "Reorder" with other food in the cart | Asks "Replace my cart?", then shows the old dishes | |
 | 26 | Place an order with "Save this address" ticked, then checkout again | The address is already filled in | |
 | 27 | Change name and address on the profile page | A "Your profile is saved" message, and the new name appears at the top | |
@@ -38,9 +38,9 @@ Use made-up details and a password you do not use anywhere else.
 | 31 | Apply a made-up code | "This code does not exist" | |
 | 32 | Heart two restaurants, tap "Favourites", refresh and tap it again | Only those two, and they are still hearted | |
 | 33 | Open a menu | Dishes have descriptions, some say "Bestseller", reviews are below | |
-| 34 | After an order shows "Delivered" (6 minutes), rate it with a comment | "You rated this", and your review is on the restaurant page | |
+| 34 | After an order shows "Delivered", rate it with a comment | "You rated this", and your review is on the restaurant page | |
 | 35 | Look at an order you already rated | No second rating form | |
-| 36 | Scroll to the bottom of the restaurant list and use the page buttons | 30 restaurants over 4 pages: 9, 9, 9 and 3, with none repeated |  |
+| 36 | With more than 9 restaurants approved, use the page buttons | 9 on each page, with none repeated | |
 | 37 | On page 1 check "Previous"; on page 4 check "Next" | Each is greyed out |  |
 | 38 | Go to page 3, open a restaurant, press the browser Back button | Page 3 again |  |
 | 39 | On page 3, choose a category or search | Results start from page 1 |  |
@@ -52,3 +52,21 @@ Use made-up details and a password you do not use anywhere else.
 | 45 | As a new user open Cart, My Orders and Favourites | Each explains it is empty and offers a next step | |
 | 46 | Search "zzz" | "No restaurants found" with a button to clear the search | |
 | 47 | Stop the database, then press "Add" | A red error message, not a blank page | |
+
+## Restaurant, delivery and admin
+
+Restaurants are no longer pre-filled, so do cases 48 to 50 first.
+
+| # | Steps | Expected | Result |
+|---|---|---|---|
+| 48 | Register at "Partner with us" | "Waiting for approval" is shown | |
+| 49 | As the owner, add a dish with a photo | The dish shows your photo; customers do not see the restaurant yet | |
+| 50 | As admin, approve the restaurant | Customers see it, marked "New" | |
+| 51 | Add a dish without a photo | It shows "No photo yet" | |
+| 52 | Upload a file that is not a picture, or over 5 MB | A clear message, and the old photo stays | |
+| 53 | Register at "Deliver with us" and look before approval | No orders are shown | |
+| 54 | As admin, approve the delivery partner | The order tabs appear for them | |
+| 55 | Restaurant accepts an order and presses "Food is ready" | It appears under Available for delivery partners | |
+| 56 | Delivery partner takes it and picks it up | Customer sees their name, phone and "Out for delivery" | |
+| 57 | Enter a wrong delivery code, then the right one | Wrong code is refused; right code shows "Delivered" | |
+| 58 | Type `/admin` while logged in as a customer | You are sent back to the home page | |

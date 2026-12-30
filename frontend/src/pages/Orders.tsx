@@ -9,12 +9,12 @@ import { RateOrder } from '../components/RateOrder'
 import { PAYMENTS, rupees, type Order, type Page } from '../types'
 import { useLoad } from '../useLoad'
 
-const STEPS = ['Placed', 'Preparing', 'Out for delivery', 'Delivered']
+const STEPS = ['Placed', 'Preparing', 'Ready for pickup', 'Out for delivery', 'Delivered']
 
 export function Orders() {
   const [params, setParams] = useSearchParams()
   const page = Math.max(1, Math.trunc(Number(params.get('page'))) || 1)
-  const { data: result, error, refresh } = useLoad<Page<Order>>(`/orders?page=${page}`, 10000)
+  const { data: result, error, refresh } = useLoad<Page<Order>>(`/orders?page=${page}`, 5000)
   const data = result?.items
   const { cart, reload } = useCart()
   const navigate = useNavigate()
@@ -101,6 +101,18 @@ export function Orders() {
                 </li>
               ))}
             </ol>
+          )}
+          {order.driver_name && order.status !== 'Delivered' && (
+            <p>
+              <strong>{order.driver_name}</strong> is your delivery partner ·{' '}
+              <a href={`tel:${order.driver_phone}`}>{order.driver_phone}</a>
+            </p>
+          )}
+          {order.delivery_code && order.status !== 'Placed' && (
+            <p className="code">
+              Delivery code <strong>{order.delivery_code}</strong>
+              <span className="note">Tell it to the delivery partner only when you get your food.</span>
+            </p>
           )}
           <ul className="summary">
             {order.items.map((item) => (

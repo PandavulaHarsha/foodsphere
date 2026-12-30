@@ -15,8 +15,16 @@ router = APIRouter(prefix="/api/restaurants")
 
 
 def visible():
-    """Customers see approved restaurants that have at least one dish."""
-    return and_(Restaurant.status == "approved", Restaurant.id.in_(select(MenuItem.restaurant_id)))
+    """Customers see approved restaurants that have an owner to take orders and at least one dish."""
+    return and_(
+        Restaurant.status == "approved",
+        Restaurant.id.in_(select(MenuItem.restaurant_id)),
+        Restaurant.id.in_(select(User.restaurant_id).where(User.restaurant_id.is_not(None))),
+    )
+
+
+def takes_orders(db: Session, restaurant_id: int) -> bool:
+    return db.scalar(select(Restaurant.id).where(Restaurant.id == restaurant_id, visible())) is not None
 
 
 class RestaurantOut(BaseModel):

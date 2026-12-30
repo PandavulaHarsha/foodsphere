@@ -1,7 +1,7 @@
 """The database tables. Money is stored in paise (100 paise = 1 rupee)."""
 from datetime import datetime
 
-from sqlalchemy import ForeignKey, String, UniqueConstraint, func
+from sqlalchemy import ForeignKey, LargeBinary, String, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .database import Base
@@ -16,9 +16,12 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255))
     address: Mapped[str] = mapped_column(String(500), server_default="")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
-    # "customer", "owner" (runs one restaurant) or "admin".
+    # "customer", "owner" (runs one restaurant), "driver" or "admin".
     role: Mapped[str] = mapped_column(String(20), server_default="customer")
     restaurant_id: Mapped[int | None] = mapped_column(ForeignKey("restaurants.id"), unique=True)
+    # "owner" is a restaurant, "driver" a delivery partner. A driver starts as "pending".
+    phone: Mapped[str] = mapped_column(String(20), server_default="")
+    status: Mapped[str] = mapped_column(String(20), server_default="approved")
 
 
 class Restaurant(Base):
@@ -76,6 +79,9 @@ class Order(Base):
     discount_paise: Mapped[int] = mapped_column(server_default="0")
     status: Mapped[str] = mapped_column(String(30))
     address: Mapped[str] = mapped_column(String(500))
+    driver_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
+    # The customer tells this to the driver, to show the food really arrived.
+    delivery_code: Mapped[str] = mapped_column(String(4), server_default="")
     payment_method: Mapped[str] = mapped_column(String(20), default="DUMMY")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
@@ -124,3 +130,12 @@ class Coupon(Base):
     maximum_paise: Mapped[int] = mapped_column(default=0)
     first_order_only: Mapped[bool] = mapped_column(default=False)
     active: Mapped[bool] = mapped_column(default=True)
+
+
+class Photo(Base):
+    """An uploaded picture, already resized and saved as JPEG."""
+
+    __tablename__ = "photos"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    data: Mapped[bytes] = mapped_column(LargeBinary)

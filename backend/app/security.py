@@ -62,6 +62,7 @@ def require_role(role: str):
 current_customer = require_role("customer")
 current_owner = require_role("owner")
 current_admin = require_role("admin")
+current_driver = require_role("driver")
 
 
 def optional_user(

@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from .catalog import takes_orders
 from .coupons import apply_coupon
 from .database import get_db
 from .models import CartItem, MenuItem, Restaurant, User
@@ -117,7 +118,7 @@ def set_item(
     """Adds a dish or changes its quantity. `replace` empties a cart from another restaurant."""
     lock_user(db, user)
     item = db.get(MenuItem, menu_item_id)
-    if item is None or db.get(Restaurant, item.restaurant_id).status != "approved":
+    if item is None or not takes_orders(db, item.restaurant_id):
         raise HTTPException(404, "Dish not found")
     if not item.is_available:
         raise HTTPException(409, "This dish is not available right now")

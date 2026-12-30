@@ -1,7 +1,7 @@
 """What a restaurant owner does: handle orders and keep the menu up to date."""
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -9,23 +9,23 @@ from sqlalchemy.orm import Session
 from .catalog import MenuItemOut
 from .database import get_db
 from .models import MenuItem, Order, Restaurant, User
-from .orders import OrderOut, database_time, order_out
+from .orders import OrderOut, order_out
 from .paging import paginate
+from .photos import NO_PHOTO, replace_photo
 from .security import current_owner
 
 router = APIRouter(prefix="/api/owner")
 
 TABS = {
     "new": ["PLACED"],
-    "active": ["ACCEPTED", "OUT"],
+    "active": ["ACCEPTED", "READY", "OUT"],
     "past": ["DELIVERED", "CANCELLED", "REJECTED"],
 }
 # action: (status the order must have, status it gets)
 ACTIONS = {
     "accept": ("PLACED", "ACCEPTED"),
     "reject": ("PLACED", "REJECTED"),
-    "dispatch": ("ACCEPTED", "OUT"),
-    "deliver": ("OUT", "DELIVERED"),
+    "ready": ("ACCEPTED", "READY"),
 }
 
 
@@ -41,7 +41,7 @@ class OwnerOrder(OrderOut):
 
 
 def owner_order(db: Session, order: Order) -> OwnerOrder:
-    details = order_out(db, order, database_time(db))
+    details = order_out(db, order)
     return OwnerOrder(**details.model_dump(), customer_name=db.get(User, order.user_id).name)
 
 
@@ -59,6 +59,7 @@ class OwnerRestaurant(BaseModel):
     status: str
     reject_reason: str
     dishes: int
+    image_url: str
 
 
 @router.get("/restaurant", response_model=OwnerRestaurant)
@@ -66,8 +67,17 @@ def restaurant_status(user: User = Depends(current_owner), db: Session = Depends
     restaurant = own_restaurant(db, user)
     dishes = db.scalar(select(func.count()).where(MenuItem.restaurant_id == restaurant.id))
     return OwnerRestaurant(
-        name=restaurant.name, status=restaurant.status, reject_reason=restaurant.reject_reason, dishes=dishes
+        name=restaurant.name, status=restaurant.status, reject_reason=restaurant.reject_reason, dishes=dishes,
+        image_url=restaurant.image_url,
     )
+
+
+@router.post("/restaurant/photo", response_model=OwnerRestaurant)
+def restaurant_photo(file: UploadFile, user: User = Depends(current_owner), db: Session = Depends(get_db)):
+    restaurant = own_restaurant(db, user)
+    restaurant.image_url = replace_photo(db, file, restaurant.image_url)
+    db.commit()
+    return restaurant_status(user, db)
 
 
 @router.get("/orders", response_model=OwnerOrderPage)
@@ -98,7 +108,7 @@ def orders(
 @router.post("/orders/{order_id}/{action}", response_model=OwnerOrder)
 def change_order(
     order_id: int,
-    action: Literal["accept", "reject", "dispatch", "deliver"],
+    action: Literal["accept", "reject", "ready"],
     user: User = Depends(current_owner),
     db: Session = Depends(get_db),
 ):
@@ -147,8 +157,7 @@ def menu(user: User = Depends(current_owner), db: Session = Depends(get_db)):
 def add_dish(data: Dish, user: User = Depends(current_owner), db: Session = Depends(get_db)):
     restaurant = own_restaurant(db, user)
     check_name_is_free(db, restaurant.id, data.name)
-    # There is no photo upload yet, so a new dish borrows the restaurant's picture.
-    item = MenuItem(restaurant_id=restaurant.id, image_url=restaurant.image_url, **data.model_dump())
+    item = MenuItem(restaurant_id=restaurant.id, image_url=NO_PHOTO, **data.model_dump())
     db.add(item)
     db.commit()
     return item
@@ -164,5 +173,16 @@ def change_dish(item_id: int, data: Dish, user: User = Depends(current_owner), d
     check_name_is_free(db, restaurant.id, data.name, item.id)
     for field, value in data.model_dump().items():
         setattr(item, field, value)
+    db.commit()
+    return item
+
+
+@router.post("/menu/{item_id}/photo", response_model=MenuItemOut)
+def dish_photo(item_id: int, file: UploadFile, user: User = Depends(current_owner), db: Session = Depends(get_db)):
+    restaurant = own_restaurant(db, user)
+    item = db.get(MenuItem, item_id)
+    if item is None or item.restaurant_id != restaurant.id:
+        raise HTTPException(404, "Dish not found")
+    item.image_url = replace_photo(db, file, item.image_url)
     db.commit()
     return item

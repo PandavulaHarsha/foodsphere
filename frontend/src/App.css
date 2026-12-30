@@ -871,3 +871,39 @@ button.star[aria-pressed='true'] {
   font-size: 1.4rem;
   color: var(--ink);
 }
+
+/* Photos */
+
+.preview,
+.thumb {
+  width: 100%;
+  max-width: 240px;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  border-radius: 10px;
+}
+
+.thumb {
+  display: block;
+  max-width: 120px;
+  margin-bottom: 8px;
+}
+
+/* Delivery */
+
+ol.steps {
+  grid-template-columns: repeat(5, 1fr);
+}
+
+.code {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 14px;
+  background: #fff4ee;
+  border-radius: 12px;
+}
+
+.code strong {
+  font-size: 1.6rem;
+  letter-spacing: 0.3em;
+}

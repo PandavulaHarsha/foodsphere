@@ -35,7 +35,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
       <section className="auth-art">
         <p className="brand">FoodSphere</p>
         <h1>Good food, a few taps away.</h1>
-        <p>30 kitchens, from dosa to dessert.</p>
+        <p>From dosa to dessert, brought to your door.</p>
       </section>
       <section className="auth-form">
       <h2>{isSignup ? 'Create your account' : 'Log in'}</h2>
@@ -81,6 +81,8 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
       </p>
       <p className="note">
         Own a restaurant? <Link to="/partner">Partner with us</Link>
+        <br />
+        Want to deliver? <Link to="/deliver">Deliver with us</Link>
       </p>
       </section>
     </main>

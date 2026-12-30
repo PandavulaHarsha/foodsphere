@@ -16,8 +16,7 @@ const TABS = [
 // The next step for an order, by the status it has now.
 const NEXT: Record<string, { action: string; label: string }> = {
   Placed: { action: 'accept', label: 'Accept order' },
-  Preparing: { action: 'dispatch', label: 'Send out for delivery' },
-  'Out for delivery': { action: 'deliver', label: 'Mark delivered' },
+  Preparing: { action: 'ready', label: 'Food is ready' },
 }
 
 export function OwnerOrders() {
@@ -85,6 +84,13 @@ export function OwnerOrders() {
             ))}
           </ul>
           <p className="note">Deliver to: {order.address}</p>
+          {(order.status === 'Ready for pickup' || order.status === 'Out for delivery') && (
+            <p>
+              {order.driver_name
+                ? `Delivery partner: ${order.driver_name} (${order.driver_phone})`
+                : 'Waiting for a delivery partner to take it'}
+            </p>
+          )}
           {NEXT[order.status] && (
             <div className="row">
               <button disabled={busy} onClick={() => act(order, NEXT[order.status].action)}>

@@ -10,8 +10,8 @@ from sqlalchemy.orm import Session
 from . import limiter
 from .database import get_db
 from .models import Restaurant, User
+from .photos import NO_PHOTO
 from .security import create_token, current_user, hash_password, verify_password
-from .seed import RESTAURANTS, image_url
 
 router = APIRouter(prefix="/api/auth")
 
@@ -65,6 +65,31 @@ def signup(data: SignupRequest, db: Session = Depends(get_db)):
 
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True)]
+Phone = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^[0-9+ -]{7,20}$")]
+CATEGORIES = ["South Indian", "Biryani", "Pizza", "Chinese", "Burgers", "Desserts"]
+
+
+class DriverRequest(SignupRequest):
+    phone: Phone
+
+
+@router.post("/driver", response_model=TokenOut, status_code=201)
+def driver_signup(data: DriverRequest, db: Session = Depends(get_db)):
+    """A delivery partner signs up and can take orders once an admin approves."""
+    user = User(
+        name=data.name,
+        email=data.email.lower(),
+        password_hash=hash_password(data.password),
+        phone=data.phone,
+        role="driver",
+        status="pending",
+    )
+    db.add(user)
+    try:
+        db.commit()
+    except IntegrityError:
+        raise HTTPException(409, "An account with this email already exists")
+    return token_response(user)
 
 
 class PartnerRequest(SignupRequest):
@@ -72,15 +97,13 @@ class PartnerRequest(SignupRequest):
     category: Text
     description: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=500)]
     address: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=500)]
-    phone: Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^[0-9+ -]{7,20}$")]
+    phone: Phone
 
 
 @router.post("/partner", response_model=TokenOut, status_code=201)
 def partner_signup(data: PartnerRequest, db: Session = Depends(get_db)):
     """A restaurant owner signs up. Customers do not see the restaurant until an admin approves it."""
-    # There is no photo upload yet, so it borrows the stock picture of its category.
-    cover = next((r[5] for r in RESTAURANTS if r[1] == data.category), None)
-    if cover is None:
+    if data.category not in CATEGORIES:
         raise HTTPException(422, "Please choose a category from the list")
     if db.scalar(select(User.id).where(User.email == data.email.lower())):
         raise HTTPException(409, "An account with this email already exists")
@@ -92,7 +115,7 @@ def partner_signup(data: PartnerRequest, db: Session = Depends(get_db)):
         description=data.description,
         address=data.address,
         phone=data.phone,
-        image_url=image_url(cover),
+        image_url=NO_PHOTO,
         rating=0,
         delivery_minutes=30,
         status="pending",

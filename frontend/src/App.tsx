@@ -4,9 +4,12 @@ import { AuthProvider } from './AuthProvider'
 import { Layout } from './components/Layout'
 import { StaffLayout } from './components/StaffLayout'
 import { AdminCoupons } from './pages/AdminCoupons'
+import { AdminDrivers } from './pages/AdminDrivers'
 import { AdminOrders } from './pages/AdminOrders'
 import { AdminRestaurants } from './pages/AdminRestaurants'
 import { PartnerSignup } from './pages/PartnerSignup'
+import { DriverOrders } from './pages/DriverOrders'
+import { DriverSignup } from './pages/DriverSignup'
 import { OwnerMenu } from './pages/OwnerMenu'
 import { OwnerOrders } from './pages/OwnerOrders'
 import { AuthForm } from './pages/AuthForm'
@@ -42,12 +45,17 @@ function App() {
                     <Route path="/restaurant" element={<OwnerOrders />} />
                     <Route path="/restaurant/menu" element={<OwnerMenu />} />
                   </Route>
+                  <Route element={<StaffLayout role="driver" />}>
+                    <Route path="/delivery" element={<DriverOrders />} />
+                  </Route>
                   <Route element={<StaffLayout role="admin" />}>
+                    <Route path="/admin/drivers" element={<AdminDrivers />} />
                     <Route path="/admin" element={<AdminRestaurants />} />
                     <Route path="/admin/orders" element={<AdminOrders />} />
                     <Route path="/admin/coupons" element={<AdminCoupons />} />
                   </Route>
                   <Route path="/partner" element={<PartnerSignup />} />
+                  <Route path="/deliver" element={<DriverSignup />} />
                   <Route path="/login" element={<AuthForm key="login" mode="login" />} />
                   <Route path="/signup" element={<AuthForm key="signup" mode="signup" />} />
                   <Route path="*" element={<Navigate to="/" replace />} />
