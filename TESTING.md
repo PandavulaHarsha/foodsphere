@@ -70,3 +70,4 @@ Restaurants are no longer pre-filled, so do cases 48 to 50 first.
 | 56 | Delivery partner takes it and picks it up | Customer sees their name, phone and "Out for delivery" | |
 | 57 | Enter a wrong delivery code, then the right one | Wrong code is refused; right code shows "Delivered" | |
 | 58 | Type `/admin` while logged in as a customer | You are sent back to the home page | |
+| 59 | On either registration form, type letters or more than 10 digits in Phone, then try 9 digits | Only 10 digits can be typed; 9 digits is refused | |

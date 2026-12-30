@@ -19,7 +19,7 @@ def log_in(client, email):
 
 
 def sign_up_driver(client, email):
-    body = {"name": "Ramesh", "email": email, "password": PASSWORD, "phone": "98765 00000"}
+    body = {"name": "Ramesh", "email": email, "password": PASSWORD, "phone": "9876500000"}
     response = client.post("/api/auth/driver", json=body)
     assert response.status_code == 201
     return bearer(response), response.json()["user"]["id"]
@@ -58,6 +58,13 @@ def test_new_driver_waits_for_approval(client, admin):
     assert client.get("/api/admin/summary", headers=admin).json()["drivers"]["pending"] == 1
 
 
+@pytest.mark.parametrize("phone", ["987654321", "98765432100", "98765 43210", "+919876543210", "abcdefghij"])
+def test_phone_must_be_ten_digits(client, phone):
+    body = {"name": "Ramesh", "email": "driver@example.com", "password": PASSWORD, "phone": phone}
+
+    assert client.post("/api/auth/driver", json=body).status_code == 422
+
+
 def test_full_delivery_with_the_customers_code(client, admin, auth, menu):
     driver, _ = approved_driver(client, admin)
     order = ready_order(client, auth, menu)
@@ -67,7 +74,7 @@ def test_full_delivery_with_the_customers_code(client, admin, auth, menu):
 
     assert step(client, driver, order, "claim").status_code == 200
     mine = client.get("/api/orders", headers=auth).json()["items"][0]
-    assert (mine["driver_name"], mine["driver_phone"]) == ("Ramesh", "98765 00000")
+    assert (mine["driver_name"], mine["driver_phone"]) == ("Ramesh", "9876500000")
     assert step(client, driver, order, "deliver", code=order["delivery_code"]).status_code == 409
     assert step(client, driver, order, "pickup").json()["status"] == "Out for delivery"
     wrong = "0000" if order["delivery_code"] != "0000" else "1111"

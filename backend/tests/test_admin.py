@@ -15,7 +15,7 @@ PARTNER = {
     "category": "Biryani",
     "description": "Home style biryani and curries",
     "address": "4 Lake View Road, Hyderabad",
-    "phone": "98765 43210",
+    "phone": "9876543210",
 }
 DISH = {"name": "Dum Biryani", "price_paise": 18000, "is_veg": False}
 
@@ -60,6 +60,7 @@ def test_partner_signup_makes_a_pending_owner(client, admin, partner):
     [
         ({"category": "Sushi"}, 422),
         ({"phone": "call me"}, 422),
+        ({"phone": "98765432"}, 422),
         ({"restaurant_name": "  "}, 422),
         ({"restaurant_name": "spice house", "email": "other@example.com"}, 409),
         ({"email": "ravi@example.com"}, 409),

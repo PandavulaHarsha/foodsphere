@@ -39,7 +39,16 @@ export function DriverSignup() {
         </label>
         <label>
           Phone
-          <input name="phone" type="tel" required pattern="[0-9+ \-]{7,20}" title="7 to 20 digits" />
+          <input
+            name="phone"
+            type="tel"
+            required
+            inputMode="numeric"
+            pattern="[0-9]{10}"
+            title="10 digits"
+            // Anything that is not a digit is left out as it is typed or pasted.
+            onInput={(event) => (event.currentTarget.value = event.currentTarget.value.replace(/\D/g, '').slice(0, 10))}
+          />
         </label>
         <label>
           Email

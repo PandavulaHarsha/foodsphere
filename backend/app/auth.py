@@ -65,7 +65,7 @@ def signup(data: SignupRequest, db: Session = Depends(get_db)):
 
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True)]
-Phone = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^[0-9+ -]{7,20}$")]
+Phone = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^[0-9]{10}$")]
 CATEGORIES = ["South Indian", "Biryani", "Pizza", "Chinese", "Burgers", "Desserts"]
 
 
