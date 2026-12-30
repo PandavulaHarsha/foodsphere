@@ -33,7 +33,7 @@ export function Menu() {
           <h1>{restaurant.name}</h1>
           <p>{restaurant.description}</p>
           <p>
-            <span className="score">★ {restaurant.rating.toFixed(1)}</span> {restaurant.delivery_minutes} min ·{' '}
+            <span className="score">{restaurant.rating ? `★ ${restaurant.rating.toFixed(1)}` : 'New'}</span> {restaurant.delivery_minutes} min ·{' '}
             {restaurant.category}
           </p>
         </div>

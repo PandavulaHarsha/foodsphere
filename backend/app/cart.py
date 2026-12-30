@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from .coupons import apply_coupon
 from .database import get_db
 from .models import CartItem, MenuItem, Restaurant, User
-from .security import current_user
+from .security import current_customer
 
 router = APIRouter(prefix="/api/cart")
 
@@ -102,7 +102,7 @@ def build_cart(db: Session, user: User, coupon: str = "") -> CartOut:
 
 
 @router.get("", response_model=CartOut)
-def get_cart(coupon: str = "", user: User = Depends(current_user), db: Session = Depends(get_db)):
+def get_cart(coupon: str = "", user: User = Depends(current_customer), db: Session = Depends(get_db)):
     return build_cart(db, user, coupon)
 
 
@@ -111,13 +111,13 @@ def set_item(
     menu_item_id: int,
     data: Quantity,
     replace: bool = False,
-    user: User = Depends(current_user),
+    user: User = Depends(current_customer),
     db: Session = Depends(get_db),
 ):
     """Adds a dish or changes its quantity. `replace` empties a cart from another restaurant."""
     lock_user(db, user)
     item = db.get(MenuItem, menu_item_id)
-    if item is None:
+    if item is None or db.get(Restaurant, item.restaurant_id).status != "approved":
         raise HTTPException(404, "Dish not found")
     if not item.is_available:
         raise HTTPException(409, "This dish is not available right now")
@@ -137,7 +137,7 @@ def set_item(
 
 
 @router.delete("/items/{menu_item_id}", response_model=CartOut)
-def remove_item(menu_item_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def remove_item(menu_item_id: int, user: User = Depends(current_customer), db: Session = Depends(get_db)):
     db.execute(delete(CartItem).where(CartItem.user_id == user.id, CartItem.menu_item_id == menu_item_id))
     db.commit()
     return build_cart(db, user)

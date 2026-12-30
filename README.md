@@ -44,3 +44,19 @@ Copy `.env.example` to `.env` and replace every `change-me`. Then:
 Manual test cases are in `TESTING.md`.
 
 Deploying to a server is described in `DEPLOY.md`.
+
+## Restaurant and admin accounts
+
+Everyone who signs up on the website is a customer. Restaurant owners and admins are created by command, and you are asked for the password:
+
+```
+cd backend
+.venv\Scripts\python.exe -m app.make_user --role owner --email owner@example.com --name "Ravi" --restaurant "Tiffin Tales"
+.venv\Scripts\python.exe -m app.make_user --role admin --email admin@example.com --name "Admin"
+```
+
+Orders for a restaurant with an owner wait for the owner to accept them. Other orders move forward on a timer. Five wrong passwords block that email from logging in for 15 minutes.
+
+## Partner sign-up and the admin panel
+
+A restaurant owner registers at `/partner`. Customers see the restaurant only after an admin approves it and it has at least one dish. The admin pages (`/admin`) approve or reject restaurants, take one off the site, create an owner login for a restaurant that has none, manage coupons, and show orders and totals.

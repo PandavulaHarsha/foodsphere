@@ -1,0 +1,227 @@
+"""What the admin does: approve restaurants, manage coupons, and watch orders."""
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field, StringConstraints, model_validator
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from .database import get_db
+from .make_user import make_user
+from .models import Coupon, MenuItem, Order, Restaurant, User
+from .orders import OrderOut, database_time, order_out
+from .paging import paginate
+from .security import current_admin
+
+# Every address here needs an admin, so no single one can be forgotten.
+router = APIRouter(prefix="/api/admin", dependencies=[Depends(current_admin)])
+
+Status = Literal["pending", "approved", "rejected"]
+
+
+class Summary(BaseModel):
+    restaurants: dict[str, int]
+    customers: int
+    orders: int
+    # Cancelled and rejected orders are left out.
+    order_value_paise: int
+
+
+@router.get("/summary", response_model=Summary)
+def summary(db: Session = Depends(get_db)):
+    per_status = dict(db.execute(select(Restaurant.status, func.count()).group_by(Restaurant.status)).all())
+    orders, value = db.execute(
+        select(func.count(), func.coalesce(func.sum(Order.total_paise), 0)).where(
+            Order.status.not_in(["CANCELLED", "REJECTED"])
+        )
+    ).one()
+    return Summary(
+        restaurants={name: per_status.get(name, 0) for name in ["pending", "approved", "rejected"]},
+        customers=db.scalar(select(func.count()).where(User.role == "customer")),
+        orders=orders,
+        order_value_paise=value,
+    )
+
+
+class AdminRestaurant(BaseModel):
+    id: int
+    name: str
+    category: str
+    description: str
+    address: str
+    phone: str
+    status: str
+    reject_reason: str
+    dishes: int
+    owner_name: str | None
+    owner_email: str | None
+
+
+def admin_restaurant(db: Session, restaurant: Restaurant) -> AdminRestaurant:
+    owner = db.scalar(select(User).where(User.restaurant_id == restaurant.id))
+    fields = ["id", "name", "category", "description", "address", "phone", "status", "reject_reason"]
+    return AdminRestaurant(
+        **{field: getattr(restaurant, field) for field in fields},
+        dishes=db.scalar(select(func.count()).where(MenuItem.restaurant_id == restaurant.id)),
+        owner_name=owner.name if owner else None,
+        owner_email=owner.email if owner else None,
+    )
+
+
+class RestaurantPage(BaseModel):
+    items: list[AdminRestaurant]
+    total: int
+    page: int
+    pages: int
+
+
+@router.get("/restaurants", response_model=RestaurantPage)
+def restaurants(
+    status: Status = "pending",
+    q: str = "",
+    page: int = Query(1, ge=1, le=1000),
+    page_size: int = Query(10, ge=1, le=50),
+    db: Session = Depends(get_db),
+):
+    query = select(Restaurant).where(Restaurant.status == status)
+    if q.strip():
+        query = query.where(Restaurant.name.icontains(q.strip(), autoescape=True))
+    rows, total, pages = paginate(db, query.order_by(Restaurant.id.desc()), page, page_size)
+    return RestaurantPage(items=[admin_restaurant(db, r) for r in rows], total=total, page=page, pages=pages)
+
+
+def find_restaurant(db: Session, restaurant_id: int) -> Restaurant:
+    restaurant = db.get(Restaurant, restaurant_id, with_for_update=True)
+    if restaurant is None:
+        raise HTTPException(404, "Restaurant not found")
+    return restaurant
+
+
+@router.post("/restaurants/{restaurant_id}/approve", response_model=AdminRestaurant)
+def approve(restaurant_id: int, db: Session = Depends(get_db)):
+    restaurant = find_restaurant(db, restaurant_id)
+    restaurant.status, restaurant.reject_reason = "approved", ""
+    db.commit()
+    return admin_restaurant(db, restaurant)
+
+
+class Reason(BaseModel):
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=300)]
+
+
+@router.post("/restaurants/{restaurant_id}/reject", response_model=AdminRestaurant)
+def reject(restaurant_id: int, data: Reason, db: Session = Depends(get_db)):
+    """Turns down a request, or takes an approved restaurant off the site."""
+    restaurant = find_restaurant(db, restaurant_id)
+    restaurant.status, restaurant.reject_reason = "rejected", data.reason
+    db.commit()
+    return admin_restaurant(db, restaurant)
+
+
+class NewOwner(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+    email: str
+    password: str = Field(min_length=8, max_length=128)
+
+
+@router.post("/restaurants/{restaurant_id}/owner", response_model=AdminRestaurant, status_code=201)
+def add_owner(restaurant_id: int, data: NewOwner, db: Session = Depends(get_db)):
+    """Gives a restaurant that has no owner a login."""
+    restaurant = find_restaurant(db, restaurant_id)
+    name = restaurant.name
+    db.rollback()  # Releases the lock; make_user checks again in its own session.
+    try:
+        make_user("owner", data.email, data.name, data.password, name)
+    except ValueError as problem:
+        raise HTTPException(409, str(problem))
+    return admin_restaurant(db, db.get(Restaurant, restaurant_id))
+
+
+class CouponOut(BaseModel):
+    code: str
+    title: str
+    minimum_paise: int
+    flat_paise: int
+    percent: int
+    maximum_paise: int
+    first_order_only: bool
+    active: bool
+
+
+class NewCoupon(BaseModel):
+    code: Annotated[str, StringConstraints(strip_whitespace=True, to_upper=True, pattern=r"^[A-Za-z0-9]{3,20}$")]
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=120)]
+    minimum_paise: int = Field(ge=100, le=10_000_000)
+    flat_paise: int = Field(0, ge=0, le=1_000_000)
+    percent: int = Field(0, ge=0, le=90)
+    maximum_paise: int = Field(0, ge=0, le=1_000_000)
+    first_order_only: bool = False
+
+    @model_validator(mode="after")
+    def one_kind_of_discount(self):
+        if bool(self.flat_paise) == bool(self.percent):
+            raise ValueError("Give either an amount off or a percentage")
+        if self.percent and not self.maximum_paise:
+            raise ValueError("A percentage discount needs a maximum amount")
+        if self.flat_paise > self.minimum_paise:
+            raise ValueError("The amount off cannot be more than the minimum order")
+        return self
+
+
+def coupon_out(coupon: Coupon) -> CouponOut:
+    return CouponOut.model_validate(coupon, from_attributes=True)
+
+
+@router.get("/coupons", response_model=list[CouponOut])
+def coupons(db: Session = Depends(get_db)):
+    return [coupon_out(c) for c in db.scalars(select(Coupon).order_by(Coupon.code))]
+
+
+@router.post("/coupons", response_model=CouponOut, status_code=201)
+def add_coupon(data: NewCoupon, db: Session = Depends(get_db)):
+    if db.get(Coupon, data.code):
+        raise HTTPException(409, "This code already exists")
+    coupon = Coupon(**data.model_dump(), active=True)
+    db.add(coupon)
+    db.commit()
+    return coupon_out(coupon)
+
+
+class Active(BaseModel):
+    active: bool
+
+
+@router.put("/coupons/{code}", response_model=CouponOut)
+def switch_coupon(code: str, data: Active, db: Session = Depends(get_db)):
+    coupon = db.get(Coupon, code)
+    if coupon is None:
+        raise HTTPException(404, "Coupon not found")
+    coupon.active = data.active
+    db.commit()
+    return coupon_out(coupon)
+
+
+class AdminOrder(OrderOut):
+    customer_name: str
+
+
+class OrderPage(BaseModel):
+    items: list[AdminOrder]
+    total: int
+    page: int
+    pages: int
+
+
+@router.get("/orders", response_model=OrderPage)
+def orders(
+    page: int = Query(1, ge=1, le=1000),
+    page_size: int = Query(10, ge=1, le=50),
+    db: Session = Depends(get_db),
+):
+    now = database_time(db)
+    rows, total, pages = paginate(db, select(Order).order_by(Order.id.desc()), page, page_size)
+    items = [
+        AdminOrder(**order_out(db, order, now).model_dump(), customer_name=db.get(User, order.user_id).name)
+        for order in rows
+    ]
+    return OrderPage(items=items, total=total, page=page, pages=pages)

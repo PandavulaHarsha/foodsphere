@@ -3,13 +3,15 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, EmailStr, Field, StringConstraints
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from . import limiter
 from .database import get_db
-from .models import User
+from .models import Restaurant, User
 from .security import create_token, current_user, hash_password, verify_password
+from .seed import RESTAURANTS, image_url
 
 router = APIRouter(prefix="/api/auth")
 
@@ -30,6 +32,7 @@ class UserOut(BaseModel):
     name: str
     email: str
     address: str
+    role: str
 
 
 class ProfileUpdate(BaseModel):
@@ -38,7 +41,7 @@ class ProfileUpdate(BaseModel):
 
 
 def user_out(user: User) -> UserOut:
-    return UserOut(id=user.id, name=user.name, email=user.email, address=user.address)
+    return UserOut(id=user.id, name=user.name, email=user.email, address=user.address, role=user.role)
 
 
 class TokenOut(BaseModel):
@@ -61,11 +64,65 @@ def signup(data: SignupRequest, db: Session = Depends(get_db)):
     return token_response(user)
 
 
+Text = Annotated[str, StringConstraints(strip_whitespace=True)]
+
+
+class PartnerRequest(SignupRequest):
+    restaurant_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=100)]
+    category: Text
+    description: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=500)]
+    address: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=500)]
+    phone: Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^[0-9+ -]{7,20}$")]
+
+
+@router.post("/partner", response_model=TokenOut, status_code=201)
+def partner_signup(data: PartnerRequest, db: Session = Depends(get_db)):
+    """A restaurant owner signs up. Customers do not see the restaurant until an admin approves it."""
+    # There is no photo upload yet, so it borrows the stock picture of its category.
+    cover = next((r[5] for r in RESTAURANTS if r[1] == data.category), None)
+    if cover is None:
+        raise HTTPException(422, "Please choose a category from the list")
+    if db.scalar(select(User.id).where(User.email == data.email.lower())):
+        raise HTTPException(409, "An account with this email already exists")
+    if db.scalar(select(Restaurant.id).where(func.lower(Restaurant.name) == data.restaurant_name.lower())):
+        raise HTTPException(409, "A restaurant with this name is already registered")
+    restaurant = Restaurant(
+        name=data.restaurant_name,
+        category=data.category,
+        description=data.description,
+        address=data.address,
+        phone=data.phone,
+        image_url=image_url(cover),
+        rating=0,
+        delivery_minutes=30,
+        status="pending",
+    )
+    try:
+        db.add(restaurant)
+        db.flush()
+        user = User(
+            name=data.name,
+            email=data.email.lower(),
+            password_hash=hash_password(data.password),
+            role="owner",
+            restaurant_id=restaurant.id,
+        )
+        db.add(user)
+        db.commit()
+    except IntegrityError:
+        raise HTTPException(409, "That email or restaurant name was just taken")
+    return token_response(user)
+
+
 @router.post("/login", response_model=TokenOut)
 def login(data: LoginRequest, db: Session = Depends(get_db)):
-    user = db.scalar(select(User).where(User.email == data.email.lower()))
+    email = data.email.lower()
+    limiter.check(email)
+    user = db.scalar(select(User).where(User.email == email))
     if user is None or not verify_password(data.password, user.password_hash):
+        limiter.record_failure(email)
         raise HTTPException(401, "Wrong email or password")
+    limiter.clear(email)
     return token_response(user)
 
 

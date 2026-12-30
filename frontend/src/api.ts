@@ -1,4 +1,5 @@
-export type User = { id: number; name: string; email: string; address: string }
+export type Role = 'customer' | 'owner' | 'admin'
+export type User = { id: number; name: string; email: string; address: string; role: Role }
 export type Session = { token: string; user: User }
 
 const TOKEN_KEY = 'foodsphere_token'

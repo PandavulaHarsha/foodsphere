@@ -83,3 +83,12 @@ Do not recreate `.env.production`: the database keeps its first password.
     sudo docker compose -f docker-compose.prod.yml --env-file .env.production down
 
 This keeps the data. Then ask DevOps to delete the server so it stops costing money.
+
+## Create restaurant and admin accounts on the server
+
+Run on the server, after the app is up. It asks for the password.
+
+```
+sudo docker compose -f docker-compose.prod.yml --env-file .env.production exec api python -m app.make_user --role owner --email owner@example.com --name "Ravi" --restaurant "Tiffin Tales"
+sudo docker compose -f docker-compose.prod.yml --env-file .env.production exec api python -m app.make_user --role admin --email admin@example.com --name "Admin"
+```

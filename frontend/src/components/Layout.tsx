@@ -2,6 +2,7 @@ import { useToast } from '../toast-context'
 import { Link, Navigate, NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../auth-context'
 import { useCart } from '../cart-context'
+import { homeFor } from '../roles'
 import { CartProvider } from '../CartProvider'
 
 function Header() {
@@ -43,6 +44,7 @@ export function Layout() {
   const { user } = useAuth()
 
   if (!user) return <Navigate to="/login" replace />
+  if (user.role !== 'customer') return <Navigate to={homeFor(user.role)} replace />
 
   return (
     <CartProvider>

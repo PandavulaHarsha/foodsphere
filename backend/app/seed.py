@@ -4,6 +4,7 @@
 """
 from sqlalchemy import select
 
+from .coupons import add_default_coupons
 from .database import SessionLocal
 from .models import MenuItem, Restaurant, Review
 
@@ -187,34 +188,34 @@ def image_url(photo: str) -> str:
 
 def seed() -> None:
     with SessionLocal() as db:
+        add_default_coupons(db)
         for name, category, description, rating, minutes, cover, dishes in all_restaurants():
-            restaurant = db.scalar(select(Restaurant).where(Restaurant.name == name))
-            if restaurant is None:
-                restaurant = Restaurant(name=name)
-                db.add(restaurant)
-            restaurant.category = category
-            restaurant.description = description
-            restaurant.rating = rating
-            restaurant.delivery_minutes = minutes
-            restaurant.image_url = image_url(cover)
-            db.flush()
-            existing = {
-                item.name: item
-                for item in db.scalars(select(MenuItem).where(MenuItem.restaurant_id == restaurant.id))
-            }
-            for photo, dish, rupees, veg in dishes:
-                item = existing.get(dish)
-                if item is None:
-                    item = MenuItem(restaurant_id=restaurant.id, name=dish)
-                    db.add(item)
-                item.price_paise = rupees * 100
-                item.is_veg = veg
-                item.description = DESCRIPTIONS[photo]
-                item.is_bestseller = photo in BESTSELLERS
-                item.image_url = image_url(photo)
-            # Higher rated restaurants get more of the five-star samples.
-            if db.scalar(select(Review.id).where(Review.restaurant_id == restaurant.id, Review.user_id.is_(None))):
+            # An existing restaurant is left alone, so changes its owner made are kept.
+            if db.scalar(select(Restaurant.id).where(Restaurant.name == name)):
                 continue
+            restaurant = Restaurant(
+                name=name,
+                category=category,
+                description=description,
+                rating=rating,
+                delivery_minutes=minutes,
+                image_url=image_url(cover),
+            )
+            db.add(restaurant)
+            db.flush()
+            for photo, dish, rupees, veg in dishes:
+                db.add(
+                    MenuItem(
+                        restaurant_id=restaurant.id,
+                        name=dish,
+                        price_paise=rupees * 100,
+                        is_veg=veg,
+                        description=DESCRIPTIONS[photo],
+                        is_bestseller=photo in BESTSELLERS,
+                        image_url=image_url(photo),
+                    )
+                )
+            # Higher rated restaurants get more of the five-star samples.
             picks = [0, 2, 0, 1, 3] if rating >= 4.5 else [0, 1, 3, 2, 4]
             for author, pick in zip(SAMPLE_AUTHORS, picks):
                 stars, comment = SAMPLE_COMMENTS[pick]

@@ -139,7 +139,7 @@ export function Restaurants() {
               <div className="body">
                 <div className="row">
                   <h3>{restaurant.name}</h3>
-                  <span className="score">★ {restaurant.rating.toFixed(1)}</span>
+                  <span className="score">{restaurant.rating ? `★ ${restaurant.rating.toFixed(1)}` : 'New'}</span>
                 </div>
                 <p className="note">{restaurant.description}</p>
                 <p className="note">

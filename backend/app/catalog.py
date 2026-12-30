@@ -3,7 +3,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import Numeric, func, or_, select
+from sqlalchemy import Numeric, and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from .database import get_db
@@ -12,6 +12,11 @@ from .paging import paginate
 from .security import optional_user
 
 router = APIRouter(prefix="/api/restaurants")
+
+
+def visible():
+    """Customers see approved restaurants that have at least one dish."""
+    return and_(Restaurant.status == "approved", Restaurant.id.in_(select(MenuItem.restaurant_id)))
 
 
 class RestaurantOut(BaseModel):
@@ -73,7 +78,7 @@ def list_restaurants(
 ):
     """One page of restaurants. Searching, filtering and sorting apply to all pages."""
     q = q.strip()
-    query = select(Restaurant)
+    query = select(Restaurant).where(visible())
     dishes: dict[int, list[str]] = {}
     if q:
         matches = db.scalars(
@@ -96,7 +101,11 @@ def list_restaurants(
         query = query.where(Restaurant.id.in_(select(Favourite.restaurant_id).where(Favourite.user_id == user.id)))
 
     average = select(func.avg(Review.stars)).where(Review.restaurant_id == Restaurant.id).scalar_subquery()
-    cheapest = select(func.min(MenuItem.price_paise)).where(MenuItem.restaurant_id == Restaurant.id).scalar_subquery()
+    cheapest = (
+        select(func.min(MenuItem.price_paise))
+        .where(MenuItem.restaurant_id == Restaurant.id, MenuItem.is_available)
+        .scalar_subquery()
+    )
     order = {
         "recommended": [],
         # The same rounding as the number shown, so equal ratings stay in a steady order.
@@ -108,7 +117,9 @@ def list_restaurants(
 
     ratings = average_ratings(db)
     prices = dict(
-        db.execute(select(MenuItem.restaurant_id, func.min(MenuItem.price_paise)).group_by(MenuItem.restaurant_id)).all()
+        db.execute(select(MenuItem.restaurant_id, func.min(MenuItem.price_paise))
+        .where(MenuItem.is_available)
+        .group_by(MenuItem.restaurant_id)).all()
     )
     items = []
     for restaurant in rows:
@@ -117,13 +128,13 @@ def list_restaurants(
         result.starting_price_paise = prices.get(restaurant.id, 0)
         result.rating = ratings.get(restaurant.id, result.rating)
         items.append(result)
-    categories = db.scalars(select(Restaurant.category).group_by(Restaurant.category).order_by(func.min(Restaurant.id)))
+    categories = db.scalars(select(Restaurant.category).where(visible()).group_by(Restaurant.category).order_by(func.min(Restaurant.id)))
     return RestaurantPage(items=items, total=total, page=page, pages=pages, categories=list(categories))
 
 
 @router.get("/{restaurant_id}/menu", response_model=MenuOut)
 def menu(restaurant_id: int, db: Session = Depends(get_db)):
-    restaurant = db.get(Restaurant, restaurant_id)
+    restaurant = db.scalar(select(Restaurant).where(Restaurant.id == restaurant_id, visible()))
     if restaurant is None:
         raise HTTPException(404, "Restaurant not found")
     items = db.scalars(select(MenuItem).where(MenuItem.restaurant_id == restaurant_id).order_by(MenuItem.id))

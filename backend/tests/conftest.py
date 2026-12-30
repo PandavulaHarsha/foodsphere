@@ -18,6 +18,8 @@ admin.dispose()
 # Must be set before the application creates its database connection.
 config.DATABASE_URL = test_url.render_as_string(hide_password=False)
 
+from app import limiter  # noqa: E402
+from app.coupons import add_default_coupons  # noqa: E402
 from app.database import Base, SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import MenuItem, Restaurant  # noqa: E402
@@ -25,9 +27,17 @@ from app.models import MenuItem, Restaurant  # noqa: E402
 
 @pytest.fixture(autouse=True)
 def empty_tables():
+    limiter.reset()
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     yield
+
+
+@pytest.fixture(autouse=True)
+def coupons(empty_tables):
+    with SessionLocal() as db:
+        add_default_coupons(db)
+        db.commit()
 
 
 @pytest.fixture

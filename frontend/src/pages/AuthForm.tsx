@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { api, ApiError, type Session } from '../api'
 import { useAuth } from '../auth-context'
+import { homeFor } from '../roles'
 
 export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
   const { user, signIn } = useAuth()
@@ -12,7 +13,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
   const toast = useToast()
 
   // Also covers the moment just after a successful log in.
-  if (user) return <Navigate to="/" replace />
+  if (user) return <Navigate to={homeFor(user.role)} replace />
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -77,6 +78,9 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
             New here? <Link to="/signup">Create an account</Link>
           </>
         )}
+      </p>
+      <p className="note">
+        Own a restaurant? <Link to="/partner">Partner with us</Link>
       </p>
       </section>
     </main>

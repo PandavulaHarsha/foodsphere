@@ -65,6 +65,49 @@ export type Order = {
 export const rupees = (paise: number) =>
   `₹${(paise / 100).toLocaleString('en-IN', { minimumFractionDigits: paise % 100 ? 2 : 0, maximumFractionDigits: 2 })}`
 
+export type OwnerOrder = Order & { customer_name: string }
+
+export type OwnerOrders = Page<OwnerOrder> & {
+  restaurant_name: string
+  counts: Record<'new' | 'active' | 'past', number>
+}
+
+export type OwnerMenu = { restaurant_name: string; items: MenuItem[] }
+
+export type OwnerRestaurant = { name: string; status: string; reject_reason: string; dishes: number }
+
+export type AdminSummary = {
+  restaurants: Record<'pending' | 'approved' | 'rejected', number>
+  customers: number
+  orders: number
+  order_value_paise: number
+}
+
+export type AdminRestaurant = {
+  id: number
+  name: string
+  category: string
+  description: string
+  address: string
+  phone: string
+  status: string
+  reject_reason: string
+  dishes: number
+  owner_name: string | null
+  owner_email: string | null
+}
+
+export type AdminCoupon = {
+  code: string
+  title: string
+  minimum_paise: number
+  flat_paise: number
+  percent: number
+  maximum_paise: number
+  first_order_only: boolean
+  active: boolean
+}
+
 export const PAYMENTS: Record<string, string> = {
   DEMO_UPI: 'UPI',
   DEMO_CARD: 'Card',

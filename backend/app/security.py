@@ -48,6 +48,22 @@ def current_user(
     return user
 
 
+def require_role(role: str):
+    """A dependency that lets in only logged-in users with this role."""
+
+    def check(user: User = Depends(current_user)) -> User:
+        if user.role != role:
+            raise HTTPException(403, "Your account cannot use this page")
+        return user
+
+    return check
+
+
+current_customer = require_role("customer")
+current_owner = require_role("owner")
+current_admin = require_role("admin")
+
+
 def optional_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
     db: Session = Depends(get_db),

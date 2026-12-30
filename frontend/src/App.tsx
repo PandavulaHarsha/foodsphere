@@ -2,6 +2,13 @@ import { ToastProvider } from './ToastProvider'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './AuthProvider'
 import { Layout } from './components/Layout'
+import { StaffLayout } from './components/StaffLayout'
+import { AdminCoupons } from './pages/AdminCoupons'
+import { AdminOrders } from './pages/AdminOrders'
+import { AdminRestaurants } from './pages/AdminRestaurants'
+import { PartnerSignup } from './pages/PartnerSignup'
+import { OwnerMenu } from './pages/OwnerMenu'
+import { OwnerOrders } from './pages/OwnerOrders'
 import { AuthForm } from './pages/AuthForm'
 import { CartPage } from './pages/CartPage'
 import { Checkout } from './pages/Checkout'
@@ -31,6 +38,16 @@ function App() {
                     <Route path="/orders" element={<Orders />} />
                     <Route path="/profile" element={<Profile />} />
                   </Route>
+                  <Route element={<StaffLayout role="owner" />}>
+                    <Route path="/restaurant" element={<OwnerOrders />} />
+                    <Route path="/restaurant/menu" element={<OwnerMenu />} />
+                  </Route>
+                  <Route element={<StaffLayout role="admin" />}>
+                    <Route path="/admin" element={<AdminRestaurants />} />
+                    <Route path="/admin/orders" element={<AdminOrders />} />
+                    <Route path="/admin/coupons" element={<AdminCoupons />} />
+                  </Route>
+                  <Route path="/partner" element={<PartnerSignup />} />
                   <Route path="/login" element={<AuthForm key="login" mode="login" />} />
                   <Route path="/signup" element={<AuthForm key="signup" mode="signup" />} />
                   <Route path="*" element={<Navigate to="/" replace />} />

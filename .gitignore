@@ -8,3 +8,4 @@ dist/
 *.log
 .env.production
 *.tar.gz
+test-accounts.local.txt

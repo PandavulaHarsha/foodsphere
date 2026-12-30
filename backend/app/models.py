@@ -16,18 +16,26 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255))
     address: Mapped[str] = mapped_column(String(500), server_default="")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    # "customer", "owner" (runs one restaurant) or "admin".
+    role: Mapped[str] = mapped_column(String(20), server_default="customer")
+    restaurant_id: Mapped[int | None] = mapped_column(ForeignKey("restaurants.id"), unique=True)
 
 
 class Restaurant(Base):
     __tablename__ = "restaurants"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(100))
+    name: Mapped[str] = mapped_column(String(100), unique=True)
     description: Mapped[str] = mapped_column(String(500))
     category: Mapped[str] = mapped_column(String(50), server_default="")
     image_url: Mapped[str] = mapped_column(String(500))
     rating: Mapped[float]
     delivery_minutes: Mapped[int]
+    # "pending" until an admin decides, then "approved" or "rejected".
+    status: Mapped[str] = mapped_column(String(20), server_default="approved")
+    reject_reason: Mapped[str] = mapped_column(String(300), server_default="")
+    address: Mapped[str] = mapped_column(String(500), server_default="")
+    phone: Mapped[str] = mapped_column(String(20), server_default="")
 
 
 class MenuItem(Base):
@@ -102,3 +110,17 @@ class Favourite(Base):
 
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
     restaurant_id: Mapped[int] = mapped_column(ForeignKey("restaurants.id"), primary_key=True)
+
+
+class Coupon(Base):
+    __tablename__ = "coupons"
+
+    code: Mapped[str] = mapped_column(String(20), primary_key=True)
+    title: Mapped[str] = mapped_column(String(120))
+    minimum_paise: Mapped[int]
+    # Either a fixed amount off, or a percentage with an upper limit.
+    flat_paise: Mapped[int] = mapped_column(default=0)
+    percent: Mapped[int] = mapped_column(default=0)
+    maximum_paise: Mapped[int] = mapped_column(default=0)
+    first_order_only: Mapped[bool] = mapped_column(default=False)
+    active: Mapped[bool] = mapped_column(default=True)

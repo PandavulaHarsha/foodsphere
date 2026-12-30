@@ -89,8 +89,10 @@ export function Orders() {
             Order {order.id} · {new Date(order.created_at).toLocaleString('en-IN')} ·{' '}
             {PAYMENTS[order.payment_method] ?? 'Paid online'}
           </p>
-          {order.status === 'Cancelled' ? (
-            <p className="down">Cancelled</p>
+          {order.status === 'Cancelled' || order.status === 'Rejected' ? (
+            <p className="down">
+              {order.status === 'Rejected' ? 'The restaurant could not take this order' : 'Cancelled'}
+            </p>
           ) : (
             <ol className="steps" aria-label={`Status: ${order.status}`}>
               {STEPS.map((step, index) => (

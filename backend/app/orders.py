@@ -11,11 +11,22 @@ from .cart import CartOut, build_cart, cart_rows, lock_user
 from .database import get_db
 from .models import CartItem, MenuItem, Order, OrderItem, Restaurant, Review, User
 from .paging import paginate
-from .security import current_user
+from .security import current_customer
 
 router = APIRouter(prefix="/api/orders")
 
-# There is no real delivery, so the status simply moves forward with time.
+# The words people see for each stored status.
+STATUS_NAMES = {
+    "PLACED": "Placed",
+    "ACCEPTED": "Preparing",
+    "OUT": "Out for delivery",
+    "DELIVERED": "Delivered",
+    "CANCELLED": "Cancelled",
+    "REJECTED": "Rejected",
+}
+
+# A restaurant with an owner account changes the status by hand. The others have nobody
+# to do that, so their orders are stored as "AUTO" and move forward with time.
 STATUS_AFTER = [
     (timedelta(minutes=6), "Delivered"),
     (timedelta(minutes=3), "Out for delivery"),
@@ -29,7 +40,9 @@ def status_for(age: timedelta) -> str:
 
 
 def current_status(order: Order, now: datetime) -> str:
-    return "Cancelled" if order.status == "CANCELLED" else status_for(now - order.created_at)
+    if order.status == "AUTO":
+        return status_for(now - order.created_at)
+    return STATUS_NAMES[order.status]
 
 
 class Checkout(BaseModel):
@@ -87,13 +100,15 @@ def database_time(db: Session) -> datetime:
 
 
 @router.post("", response_model=OrderOut, status_code=201)
-def place_order(data: Checkout, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def place_order(data: Checkout, user: User = Depends(current_customer), db: Session = Depends(get_db)):
     lock_user(db, user)
     rows = cart_rows(db, user)
     if not rows:
         raise HTTPException(400, "Your cart is empty")
     if not all(item.is_available for _, item in rows):
         raise HTTPException(409, "A dish in your cart is no longer available. Please remove it.")
+    if db.get(Restaurant, rows[0][1].restaurant_id).status != "approved":
+        raise HTTPException(409, "This restaurant is not taking orders right now")
     cart = build_cart(db, user, data.coupon)
     if cart.coupon_error:
         raise HTTPException(409, cart.coupon_error)
@@ -106,7 +121,7 @@ def place_order(data: Checkout, user: User = Depends(current_user), db: Session 
         total_paise=cart.total_paise,
         coupon_code=cart.coupon_code,
         discount_paise=cart.discount_paise,
-        status="PLACED",
+        status="PLACED" if db.scalar(select(User.id).where(User.restaurant_id == cart.restaurant_id)) else "AUTO",
         address=data.address,
         payment_method=data.payment_method,
     )
@@ -140,7 +155,7 @@ class OrderPage(BaseModel):
 def my_orders(
     page: int = Query(1, ge=1, le=1000),
     page_size: int = Query(5, ge=1, le=50),
-    user: User = Depends(current_user),
+    user: User = Depends(current_customer),
     db: Session = Depends(get_db),
 ):
     now = database_time(db)
@@ -149,8 +164,8 @@ def my_orders(
     return OrderPage(items=[order_out(db, order, now) for order in orders], total=total, page=page, pages=pages)
 
 
-def own_order(db: Session, user: User, order_id: int) -> Order:
-    order = db.get(Order, order_id)
+def own_order(db: Session, user: User, order_id: int, lock: bool = False) -> Order:
+    order = db.get(Order, order_id, with_for_update=lock or None)
     # Someone else's order looks the same as a missing one.
     if order is None or order.user_id != user.id:
         raise HTTPException(404, "Order not found")
@@ -158,9 +173,9 @@ def own_order(db: Session, user: User, order_id: int) -> Order:
 
 
 @router.post("/{order_id}/cancel", response_model=OrderOut)
-def cancel_order(order_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def cancel_order(order_id: int, user: User = Depends(current_customer), db: Session = Depends(get_db)):
     lock_user(db, user)
-    order = own_order(db, user, order_id)
+    order = own_order(db, user, order_id, lock=True)
     now = database_time(db)
     if current_status(order, now) != "Placed":
         raise HTTPException(409, "This order can no longer be cancelled")
@@ -170,14 +185,15 @@ def cancel_order(order_id: int, user: User = Depends(current_user), db: Session 
 
 
 @router.post("/{order_id}/reorder", response_model=CartOut)
-def reorder(order_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def reorder(order_id: int, user: User = Depends(current_customer), db: Session = Depends(get_db)):
     """Replaces the cart with the dishes of an earlier order, at today's prices."""
     lock_user(db, user)
     order = own_order(db, user, order_id)
     lines = db.execute(
         select(OrderItem, MenuItem)
         .join(MenuItem, MenuItem.id == OrderItem.menu_item_id)
-        .where(OrderItem.order_id == order.id, MenuItem.is_available)
+        .join(Restaurant, Restaurant.id == MenuItem.restaurant_id)
+        .where(OrderItem.order_id == order.id, MenuItem.is_available, Restaurant.status == "approved")
         .order_by(OrderItem.id)
     ).all()
     if not lines:
@@ -195,7 +211,7 @@ class NewReview(BaseModel):
 
 
 @router.post("/{order_id}/review", response_model=OrderOut, status_code=201)
-def review_order(order_id: int, data: NewReview, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def review_order(order_id: int, data: NewReview, user: User = Depends(current_customer), db: Session = Depends(get_db)):
     """One review for each delivered order."""
     lock_user(db, user)
     order = own_order(db, user, order_id)

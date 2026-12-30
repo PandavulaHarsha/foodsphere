@@ -830,3 +830,44 @@ button.star[aria-pressed='true'] {
     gap: 14px;
   }
 }
+
+/* Restaurant and admin pages */
+
+.brand small {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.notice {
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  background: #fff3bf;
+  border-radius: 12px;
+}
+
+.notice.rejected {
+  background: #ffe3e3;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+}
+
+.stats p {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 16px;
+  padding: 14px;
+  text-align: center;
+  color: var(--muted);
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+
+.stats strong {
+  font-size: 1.4rem;
+  color: var(--ink);
+}
