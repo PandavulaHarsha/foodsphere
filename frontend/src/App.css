@@ -1268,3 +1268,299 @@ button.skip {
     column-gap: 12px;
   }
 }
+
+/* Visual polish. Kept together so it is easy to adjust or remove. */
+
+:root {
+  --brand: #e2440c;
+  --brand-dark: #bf3606;
+  --brand-soft: #fff1ea;
+  --gradient: linear-gradient(135deg, #ff7a18, #e2440c 55%, #c2255c);
+  --shadow: 0 1px 2px rgb(28 28 40 / 6%), 0 8px 24px rgb(28 28 40 / 7%);
+  --shadow-up: 0 4px 8px rgb(28 28 40 / 8%), 0 18px 40px rgb(28 28 40 / 14%);
+}
+
+body {
+  background:
+    radial-gradient(900px 420px at 100% -10%, #ffe3d3 0%, transparent 70%),
+    radial-gradient(700px 420px at -10% 0%, #fdeadf 0%, transparent 70%),
+    #fbf8f6;
+  background-attachment: fixed;
+}
+
+h1,
+h2,
+h3 {
+  letter-spacing: -0.02em;
+}
+
+h1 {
+  font-weight: 800;
+}
+
+header {
+  background: rgb(255 255 255 / 88%);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--line);
+  box-shadow: none;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  letter-spacing: -0.03em;
+}
+
+/* The logo mark beside the name. */
+.brand::before {
+  content: '';
+  width: 28px;
+  height: 28px;
+  background: url('/logo.svg') center / contain no-repeat;
+}
+
+header nav a {
+  padding: 6px 12px;
+  border-radius: 999px;
+  transition: background 0.15s;
+}
+
+header nav a:hover {
+  background: var(--brand-soft);
+}
+
+header nav a.active {
+  background: var(--brand-soft);
+}
+
+button,
+a.button {
+  border-radius: 12px;
+}
+
+button:not(.link, .chip, .star, .heart, .switch, .applied, .all-coupons),
+a.button {
+  background: var(--gradient);
+  box-shadow: 0 4px 12px rgb(226 68 12 / 28%);
+}
+
+button:not(.link, .chip, .star, .heart, .switch, .applied, .all-coupons):hover:not(:disabled),
+a.button:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.categories button,
+.categories button:hover:not(:disabled),
+.pagination button:not([aria-current='page']) {
+  color: var(--ink);
+  background: none;
+  box-shadow: none;
+}
+
+.pagination button:not([aria-current='page']) {
+  background: #fff;
+}
+
+button.star,
+button.star:hover:not(:disabled) {
+  box-shadow: none;
+}
+
+button.chip {
+  font-weight: 500;
+  transition: all 0.15s;
+}
+
+button.chip[aria-pressed='true'],
+button.chip[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+input,
+textarea,
+select {
+  border-color: #e2ddd8;
+  border-radius: 12px;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  border-color: var(--brand);
+  outline: 0;
+  box-shadow: 0 0 0 4px rgb(226 68 12 / 14%);
+}
+
+label {
+  font-weight: 500;
+}
+
+input,
+textarea,
+select {
+  font-weight: 400;
+}
+
+:focus-visible {
+  outline: 3px solid rgb(226 68 12 / 45%);
+  outline-offset: 2px;
+}
+
+.order,
+.empty,
+.stats p,
+.reviews li {
+  border: 1px solid var(--line);
+  border-radius: 20px;
+}
+
+.order {
+  animation: rise 0.3s ease both;
+}
+
+.card {
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  animation: rise 0.35s ease both;
+}
+
+.card:hover {
+  box-shadow: var(--shadow-up);
+}
+
+.card img {
+  aspect-ratio: 16 / 10;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+
+.score {
+  border-radius: 999px;
+}
+
+.hero {
+  padding: 64px 24px;
+  border-radius: 28px;
+  box-shadow: var(--shadow-up);
+  background:
+    linear-gradient(120deg, rgb(40 10 0 / 82%), rgb(150 30 40 / 45%)),
+    url('/images/margherita-pizza.jpg') center / cover;
+}
+
+.hero h1 {
+  font-size: clamp(1.8rem, 5vw, 3rem);
+}
+
+.cover {
+  min-height: 260px;
+  border-radius: 28px;
+  box-shadow: var(--shadow-up);
+}
+
+.offer {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+}
+
+/* A soft circle in the corner of each offer. */
+.offer::after {
+  content: '%';
+  position: absolute;
+  right: -10px;
+  bottom: -26px;
+  font-size: 5.5rem;
+  font-weight: 800;
+  opacity: 0.18;
+}
+
+.stats p {
+  background: linear-gradient(160deg, #fff 55%, var(--brand-soft));
+}
+
+.stats strong {
+  font-size: 1.55rem;
+}
+
+.empty > span {
+  display: inline-grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  background: var(--brand-soft);
+  border-radius: 50%;
+}
+
+.cartbar {
+  border-radius: 999px;
+}
+
+main.auth {
+  border-radius: 28px;
+  box-shadow: var(--shadow-up);
+}
+
+.auth-art {
+  background:
+    linear-gradient(160deg, rgb(226 68 12 / 25%), rgb(30 5 10 / 85%)),
+    url('/images/mutton-biryani.jpg') center / cover;
+}
+
+.auth-art h1 {
+  font-size: 2.3rem;
+  line-height: 1.15;
+}
+
+.auth-art .brand::before {
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 75%);
+  border-radius: 9px;
+}
+
+main.auth .auth-form button:not(.link) {
+  padding: 13px;
+}
+
+/* Sign-up pages for restaurants and delivery partners. */
+main:not(.wide, .auth) > .brand {
+  font-size: 1.6rem;
+}
+
+footer {
+  border-top: 0;
+}
+
+@media (max-width: 640px) {
+  header {
+    backdrop-filter: none;
+  }
+
+  .hero {
+    padding: 32px 16px;
+  }
+
+  main.auth {
+    border-radius: 0;
+  }
+
+  header nav a {
+    padding: 0 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .order {
+    animation: none;
+  }
+}
