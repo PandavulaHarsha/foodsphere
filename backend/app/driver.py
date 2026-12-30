@@ -1,5 +1,5 @@
 """What a delivery partner does: take a ready order, collect it and hand it over."""
-from datetime import timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -14,6 +14,7 @@ from .models import DriverSkip, Order, OrderEvent, Restaurant, User
 from .orders import OrderOut, order_out, set_status
 from .paging import paginate
 from .security import current_driver
+from .settings import get_settings
 
 router = APIRouter(prefix="/api/driver")
 
@@ -24,14 +25,10 @@ def approved_driver(user: User = Depends(current_driver)) -> User:
     return user
 
 
-# What a partner earns for each delivery, also when the customer paid no delivery fee.
-PAY_PER_DELIVERY_PAISE = 4000
-
-
 class Earnings(BaseModel):
     deliveries: int
     earned_paise: int
-    # Cash taken from customers, to be handed to the company.
+    # Cash taken from customers.
     cash_paise: int
 
 
@@ -45,25 +42,48 @@ class DriverProfile(BaseModel):
     rating: float | None
     today: Earnings
     total: Earnings
+    # Cash not yet handed to the company, from any day.
+    cash_due_paise: int
 
 
 def earnings(orders: list[Order]) -> Earnings:
     return Earnings(
         deliveries=len(orders),
-        earned_paise=len(orders) * PAY_PER_DELIVERY_PAISE,
+        earned_paise=sum(o.driver_pay_paise for o in orders),
         cash_paise=sum(o.total_paise for o in orders if o.payment_method == "CASH"),
+    )
+
+
+def delivered(db: Session, user: User) -> list[tuple[Order, datetime]]:
+    """Every delivery by this partner with its time, newest first."""
+    rows = db.execute(
+        select(Order, OrderEvent.created_at)
+        .join(OrderEvent, (OrderEvent.order_id == Order.id) & (OrderEvent.status == "DELIVERED"))
+        .where(Order.driver_id == user.id, Order.status == "DELIVERED")
+        .order_by(OrderEvent.created_at.desc(), Order.id.desc())
+    )
+    return [(order, at.replace(tzinfo=timezone.utc)) for order, at in rows]
+
+
+def india_day(at: datetime) -> date:
+    """Days start at midnight in India, wherever the server is."""
+    return at.astimezone(INDIA).date()
+
+
+def cash_due(db: Session, driver_id: int) -> int:
+    return db.scalar(
+        select(func.coalesce(func.sum(Order.total_paise), 0)).where(
+            Order.driver_id == driver_id,
+            Order.status == "DELIVERED",
+            Order.payment_method == "CASH",
+            Order.cash_settled.is_(False),
+        )
     )
 
 
 @router.get("/me", response_model=DriverProfile)
 def me(user: User = Depends(current_driver), db: Session = Depends(get_db)):
-    rows = db.execute(
-        select(Order, OrderEvent.created_at)
-        .join(OrderEvent, (OrderEvent.order_id == Order.id) & (OrderEvent.status == "DELIVERED"))
-        .where(Order.driver_id == user.id, Order.status == "DELIVERED")
-    ).all()
-    # "Today" is the day in India, wherever the server is.
-    done_today = [o for o, at in rows if at.replace(tzinfo=timezone.utc).astimezone(INDIA).date() == today()]
+    rows = delivered(db, user)
     stars = [o.driver_stars for o, _ in rows if o.driver_stars]
     return DriverProfile(
         name=user.name,
@@ -73,8 +93,73 @@ def me(user: User = Depends(current_driver), db: Session = Depends(get_db)):
         status=user.status,
         is_online=user.is_online,
         rating=round(sum(stars) / len(stars), 1) if stars else None,
-        today=earnings(done_today),
+        today=earnings([o for o, at in rows if india_day(at) == today()]),
         total=earnings([o for o, _ in rows]),
+        cash_due_paise=cash_due(db, user.id),
+    )
+
+
+class Delivery(BaseModel):
+    order_id: int
+    delivered_at: datetime
+    restaurant_name: str
+    earned_paise: int
+    # Zero when the customer paid online.
+    cash_paise: int
+    cash_settled: bool
+    stars: int | None
+
+
+class Day(BaseModel):
+    day: str
+    orders: int
+    value_paise: int
+
+
+class EarningsReport(BaseModel):
+    periods: dict[str, Earnings]
+    days: list[Day]
+    cash_due_paise: int
+    items: list[Delivery]
+    total: int
+    page: int
+    pages: int
+
+
+@router.get("/earnings", response_model=EarningsReport)
+def my_earnings(
+    page: int = Query(1, ge=1, le=1000),
+    user: User = Depends(current_driver),
+    db: Session = Depends(get_db),
+):
+    rows = delivered(db, user)
+    now = today()
+    starts = {"today": now, "week": now - timedelta(days=now.weekday()), "month": now.replace(day=1), "all": date.min}
+    week = [now - timedelta(days=back) for back in range(6, -1, -1)]
+    by_day = {day: [o for o, at in rows if india_day(at) == day] for day in week}
+    size = 10
+    return EarningsReport(
+        periods={name: earnings([o for o, at in rows if india_day(at) >= start]) for name, start in starts.items()},
+        days=[
+            Day(day=str(day), orders=len(orders), value_paise=sum(o.driver_pay_paise for o in orders))
+            for day, orders in by_day.items()
+        ],
+        cash_due_paise=cash_due(db, user.id),
+        items=[
+            Delivery(
+                order_id=o.id,
+                delivered_at=at,
+                restaurant_name=db.get(Restaurant, o.restaurant_id).name,
+                earned_paise=o.driver_pay_paise,
+                cash_paise=o.total_paise if o.payment_method == "CASH" else 0,
+                cash_settled=o.cash_settled,
+                stars=o.driver_stars,
+            )
+            for o, at in rows[(page - 1) * size : page * size]
+        ],
+        total=len(rows),
+        page=page,
+        pages=max(1, -(-len(rows) // size)),
     )
 
 
@@ -218,5 +303,6 @@ def deliver(order_id: int, data: Code, user: User = Depends(approved_driver), db
         limiter.record_failure(key)
         raise HTTPException(409, "That code is not right. Please ask the customer again.")
     set_status(db, order, "DELIVERED")
+    order.driver_pay_paise = get_settings(db).driver_pay_paise
     db.commit()
     return driver_order(db, order)

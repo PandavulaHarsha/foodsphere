@@ -98,6 +98,10 @@ class Order(Base):
     # How long the restaurant said the food would take.
     prep_minutes: Mapped[int | None]
     driver_stars: Mapped[int | None]
+    # What the partner earned, fixed at delivery so a later change does not rewrite it.
+    driver_pay_paise: Mapped[int] = mapped_column(default=0, server_default="0")
+    # True once the partner has handed the cash to the company.
+    cash_settled: Mapped[bool] = mapped_column(default=False, server_default="false")
     payment_method: Mapped[str] = mapped_column(String(20), default="DUMMY")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
@@ -190,3 +194,14 @@ class DriverSkip(Base):
 
     driver_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     order_id: Mapped[int] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"), primary_key=True)
+
+
+class Settings(Base):
+    """The amounts the admin can change. There is only one row."""
+
+    __tablename__ = "settings"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    delivery_fee_paise: Mapped[int] = mapped_column(default=4000)
+    free_delivery_from_paise: Mapped[int] = mapped_column(default=50000)
+    driver_pay_paise: Mapped[int] = mapped_column(default=4000)

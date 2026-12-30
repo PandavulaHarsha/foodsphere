@@ -195,7 +195,7 @@ function Dashboard({ profile, refresh }: { profile: DriverProfile; refresh: () =
           <strong>{rupees(profile.total.earned_paise)}</strong>Earned in total ({profile.total.deliveries})
         </p>
         <p>
-          <strong>{rupees(profile.today.cash_paise)}</strong>Cash to hand over today
+          <strong>{rupees(profile.cash_due_paise)}</strong>Cash to hand over
         </p>
         <p>
           <strong>{profile.rating ? `★ ${profile.rating.toFixed(1)}` : 'New'}</strong>Your rating

@@ -84,3 +84,6 @@ Restaurants are no longer pre-filled, so do cases 48 to 50 first.
 | 80 | Leave a ready order untaken | The bell stops after about a minute; after 10 minutes the admin sees a warning | |
 | 81 | As a delivery partner, edit name, phone and vehicle number in Profile | The new details are saved and shown to customers | |
 | 82 | Change the password with a wrong current password, then the right one | Refused, then changed | |
+| 83 | As delivery partner, open Earnings and switch between Today, This week, This month, All time | Figures match the delivery history below | |
+| 84 | Deliver a cash order, then as admin press "Mark received" under Delivery | The partner's cash to hand over becomes zero | |
+| 85 | As admin, change the three amounts under Amounts | New orders use them; old earnings do not change | |

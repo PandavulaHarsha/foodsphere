@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../api'
 import { EmptyState } from '../components/EmptyState'
 import { useToast } from '../toast-context'
-import type { Driver } from '../types'
+import { rupees, type Driver } from '../types'
 import { useLoad } from '../useLoad'
 
 const TABS = [
@@ -22,6 +22,16 @@ export function AdminDrivers() {
     try {
       await api(`/admin/drivers/${driver.id}/${action}`, {})
       toast(`${driver.name} is ${action === 'approve' ? 'approved' : 'rejected'}`)
+    } catch (problem) {
+      toast((problem as ApiError).message, 'error')
+    }
+    refresh()
+  }
+
+  const receive = async (driver: Driver) => {
+    try {
+      await api(`/admin/drivers/${driver.id}/cash-received`, { amount_paise: driver.cash_due_paise })
+      toast(`${rupees(driver.cash_due_paise)} received from ${driver.name}`)
     } catch (problem) {
       toast((problem as ApiError).message, 'error')
     }
@@ -55,7 +65,14 @@ export function AdminDrivers() {
           <h2>{driver.name}</h2>
           <p className="note">
             {driver.email} · {driver.phone}
+            {driver.vehicle_number && ` · ${driver.vehicle_number}`}
           </p>
+          {driver.cash_due_paise > 0 && (
+            <div className="row notice">
+              <span>Cash to collect: {rupees(driver.cash_due_paise)}</span>
+              <button onClick={() => receive(driver)}>Mark received</button>
+            </div>
+          )}
           <div className="row">
             {driver.status !== 'approved' && <button onClick={() => decide(driver, 'approve')}>Approve</button>}
             {driver.status !== 'rejected' && (

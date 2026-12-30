@@ -1259,3 +1259,12 @@ summary {
 button.skip {
   margin-left: 16px;
 }
+
+/* The admin has too many links for one row on a phone. */
+@media (max-width: 640px) {
+  header nav:has(> :nth-child(7)) {
+    flex-wrap: wrap;
+    justify-content: center;
+    column-gap: 12px;
+  }
+}

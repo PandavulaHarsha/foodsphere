@@ -9,12 +9,14 @@ from sqlalchemy.orm import Session
 
 from .coupons import today
 from .database import get_db
+from .driver import cash_due
 from .make_user import make_user
 from .models import NOT_COUNTED, Coupon, MenuItem, Order, OrderEvent, Restaurant, User
 from .orders import OrderOut, expire_unanswered, order_out, set_status
 from .paging import paginate
 from .sales import Sales, sales
 from .security import current_admin
+from .settings import get_settings
 
 # Every address here needs an admin, so no single one can be forgotten.
 router = APIRouter(prefix="/api/admin", dependencies=[Depends(current_admin)])
@@ -288,12 +290,66 @@ class Driver(BaseModel):
     email: str
     phone: str
     status: str
+    vehicle_number: str
+    cash_due_paise: int = 0
+
+
+def driver_out(db: Session, user: User) -> Driver:
+    result = Driver.model_validate(user, from_attributes=True)
+    result.cash_due_paise = cash_due(db, user.id)
+    return result
+
+
+class Cash(BaseModel):
+    # The amount the admin saw on screen, so a newer delivery is not marked by mistake.
+    amount_paise: int = Field(gt=0)
+
+
+@router.post("/drivers/{driver_id}/cash-received", response_model=Driver)
+def cash_received(driver_id: int, data: Cash, db: Session = Depends(get_db)):
+    user = db.get(User, driver_id, with_for_update=True)
+    if user is None or user.role != "driver":
+        raise HTTPException(404, "Delivery partner not found")
+    owed = db.scalars(
+        select(Order)
+        .where(Order.driver_id == user.id, Order.status == "DELIVERED", Order.payment_method == "CASH",
+               Order.cash_settled.is_(False))
+        .with_for_update()
+    ).all()
+    if sum(order.total_paise for order in owed) != data.amount_paise:
+        raise HTTPException(409, "The amount has changed. Please check it again.")
+    for order in owed:
+        order.cash_settled = True
+    db.commit()
+    return driver_out(db, user)
+
+
+class Amounts(BaseModel):
+    delivery_fee_paise: int = Field(ge=0, le=100_000)
+    free_delivery_from_paise: int = Field(ge=0, le=10_000_000)
+    driver_pay_paise: int = Field(ge=0, le=100_000)
+
+
+@router.get("/settings", response_model=Amounts)
+def read_settings(db: Session = Depends(get_db)):
+    return Amounts.model_validate(get_settings(db), from_attributes=True)
+
+
+@router.put("/settings", response_model=Amounts)
+def save_settings(data: Amounts, db: Session = Depends(get_db)):
+    """Used for orders and deliveries from now on. Past ones keep their amounts."""
+    row = get_settings(db)
+    for field, value in data.model_dump().items():
+        setattr(row, field, value)
+    db.add(row)
+    db.commit()
+    return data
 
 
 @router.get("/drivers", response_model=list[Driver])
 def drivers(status: Status = "pending", db: Session = Depends(get_db)):
     query = select(User).where(User.role == "driver", User.status == status).order_by(User.id.desc()).limit(100)
-    return [Driver.model_validate(user, from_attributes=True) for user in db.scalars(query)]
+    return [driver_out(db, user) for user in db.scalars(query)]
 
 
 @router.post("/drivers/{driver_id}/{action}", response_model=Driver)
@@ -309,4 +365,4 @@ def decide_driver(driver_id: int, action: Literal["approve", "reject"], db: Sess
             order.driver_id = None
             set_status(db, order, "READY")
     db.commit()
-    return Driver.model_validate(user, from_attributes=True)
+    return driver_out(db, user)

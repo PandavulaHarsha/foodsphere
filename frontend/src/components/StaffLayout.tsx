@@ -35,6 +35,7 @@ export function StaffLayout({ role }: { role: Exclude<Role, 'customer'> }) {
               <NavLink to="/delivery" end>
                 Orders
               </NavLink>
+              <NavLink to="/delivery/earnings">Earnings</NavLink>
               <NavLink to="/delivery/profile">Profile</NavLink>
             </>
           )}
@@ -46,6 +47,7 @@ export function StaffLayout({ role }: { role: Exclude<Role, 'customer'> }) {
               <NavLink to="/admin/drivers">Delivery</NavLink>
               <NavLink to="/admin/orders">Orders</NavLink>
               <NavLink to="/admin/coupons">Coupons</NavLink>
+              <NavLink to="/admin/settings">Amounts</NavLink>
             </>
           )}
           {role === 'owner' && <NewOrderAlert />}

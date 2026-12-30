@@ -11,20 +11,23 @@ from .coupons import apply_coupon, is_current
 from .database import get_db
 from .models import CartItem, Coupon, MenuItem, Restaurant, User
 from .security import current_customer
+from .settings import DEFAULTS, get_settings
 
 router = APIRouter(prefix="/api/cart")
 
 MAX_QUANTITY = 20
-DELIVERY_FEE_PAISE = 4000
-FREE_DELIVERY_FROM_PAISE = 50000
 TAX_PERCENT = 5
 
 
-def bill(item_total: int) -> tuple[int, int, int]:
+def bill(
+    item_total: int,
+    delivery_fee: int = DEFAULTS["delivery_fee_paise"],
+    free_from: int = DEFAULTS["free_delivery_from_paise"],
+) -> tuple[int, int, int]:
     """Delivery fee, tax and the amount to pay, all in paise."""
     if item_total == 0:
         return 0, 0, 0
-    fee = 0 if item_total >= FREE_DELIVERY_FROM_PAISE else DELIVERY_FEE_PAISE
+    fee = 0 if item_total >= free_from else delivery_fee
     tax = (item_total * TAX_PERCENT + 50) // 100
     return fee, tax, item_total + fee + tax
 
@@ -86,7 +89,8 @@ def build_cart(db: Session, user: User, coupon: str = "") -> CartOut:
     ]
     restaurant = db.get(Restaurant, rows[0][1].restaurant_id) if rows else None
     item_total = sum(line.line_total_paise for line in lines)
-    fee, tax, total = bill(item_total)
+    amounts = get_settings(db)
+    fee, tax, total = bill(item_total, amounts.delivery_fee_paise, amounts.free_delivery_from_paise)
     code, discount, problem = coupon.strip().upper(), 0, ""
     if code and lines:
         discount, problem = apply_coupon(db, user, code, item_total)

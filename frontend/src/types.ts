@@ -128,7 +128,31 @@ export type DriverOrder = Order & { customer_name: string; restaurant_address: s
 
 export type DriverOrders = Page<DriverOrder> & { counts: Record<'available' | 'mine' | 'done', number> }
 
-export type Driver = { id: number; name: string; email: string; phone: string; status: string }
+export type Driver = {
+  id: number
+  name: string
+  email: string
+  phone: string
+  status: string
+  vehicle_number: string
+  cash_due_paise: number
+}
+
+export type EarningsReport = Page<{
+  order_id: number
+  delivered_at: string
+  restaurant_name: string
+  earned_paise: number
+  cash_paise: number
+  cash_settled: boolean
+  stars: number | null
+}> & {
+  periods: Record<'today' | 'week' | 'month' | 'all', Earnings>
+  days: Sales['days']
+  cash_due_paise: number
+}
+
+export type Amounts = { delivery_fee_paise: number; free_delivery_from_paise: number; driver_pay_paise: number }
 
 export type CartCoupon = {
   code: string
@@ -157,6 +181,7 @@ export type DriverProfile = {
   rating: number | null
   today: Earnings
   total: Earnings
+  cash_due_paise: number
 }
 
 export type Sales = {

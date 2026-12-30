@@ -10,6 +10,8 @@ import { AdminRestaurants } from './pages/AdminRestaurants'
 import { PartnerSignup } from './pages/PartnerSignup'
 import { DriverOrders } from './pages/DriverOrders'
 import { DriverAccount } from './pages/DriverAccount'
+import { DriverEarnings } from './pages/DriverEarnings'
+import { AdminSettings } from './pages/AdminSettings'
 import { DriverSignup } from './pages/DriverSignup'
 import { OwnerMenu } from './pages/OwnerMenu'
 import { OwnerOrders } from './pages/OwnerOrders'
@@ -52,6 +54,7 @@ function App() {
                   </Route>
                   <Route element={<StaffLayout role="driver" />}>
                     <Route path="/delivery" element={<DriverOrders />} />
+                    <Route path="/delivery/earnings" element={<DriverEarnings />} />
                     <Route path="/delivery/profile" element={<DriverAccount />} />
                   </Route>
                   <Route element={<StaffLayout role="admin" />}>
@@ -59,6 +62,7 @@ function App() {
                     <Route path="/admin" element={<AdminRestaurants />} />
                     <Route path="/admin/orders" element={<AdminOrders />} />
                     <Route path="/admin/coupons" element={<AdminCoupons />} />
+                    <Route path="/admin/settings" element={<AdminSettings />} />
                   </Route>
                   <Route path="/partner" element={<PartnerSignup />} />
                   <Route path="/deliver" element={<DriverSignup />} />
